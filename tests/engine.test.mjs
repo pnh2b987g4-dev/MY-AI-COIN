@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {M,aggregate,merge,setup,evaluate,replay,tick,costs} from '../engine.mjs';
+const start=1800000000000;
+const rising=Array.from({length:60},(_,i)=>{const c=1000+Math.floor(i/3)*5;return{t:start+i*M,o:c,h:c+1,l:c-8,c}});
+const now=start+60*M;
+const high={...rising.at(-1),c:1113,h:1114};
+const bars=rising.slice(0,-1).concat(high);
+const sample={state:'setup',why:'closed breakout',trigger:1000,cap:1003,stop:980,target:1058,at:now-M,expiry:now+M};
+const a={bars,now,online:true,quote:{bid:1000,ask:1001,t:now},trade:{p:1001,t:now},fee:5,slip:5,plan:sample};
+test('closed 3m groups never pad missing market intervals',()=>{const b=rising.slice(3,9);assert.equal(aggregate(b,3,now).length,2);assert.equal(aggregate(b.filter((_,i)=>i!==2),3,now).length,1);assert.equal(aggregate(b,3,b[2].t+100).length,0)});
+test('deduplicate candles without replacing newer feed with older snapshot',()=>{const b={...rising[0],ms:20};assert.equal(merge([b],[{...b,ms:10,c:b.c-2}])[0].c,b.c)});
+test('trend plus closed 1m breakout; do not trigger on a forming candle',()=>{assert.equal(setup(bars,now).state,'setup');assert.notEqual(setup(bars,now-1).state,'setup')});
+test('entry, chase, expiry and costs',()=>{assert.equal(evaluate(a).state,'entry');assert.equal(evaluate({...a,quote:{...a.quote,ask:1004}}).state,'chase');assert.equal(evaluate({...a,fee:100,slip:100}).state,'waiting');assert.equal(evaluate({...a,plan:{...sample,expiry:now}}).state,'waiting')});
+test('stale precedence and recovery',()=>{const pos={entry:1000,stop:990,target:1020,qty:1,started:now};assert.equal(evaluate({...a,position:pos,quote:{bid:985,ask:986,t:now-30000}}).state,'stale');assert.equal(evaluate({...a,online:false}).state,'stale');assert.equal(evaluate(a).state,'entry')});
+test('manual holding checks actual bid then target and time',()=>{const p={entry:1000,stop:990,target:1020,qty:2,started:now-20*M};assert.equal(evaluate({...a,position:p,quote:{bid:989,ask:990,t:now}}).state,'stop');assert.equal(evaluate({...a,position:p,quote:{bid:1020,ask:1021,t:now}}).state,'target');assert.equal(evaluate({...a,position:p}).state,'timeout');assert.equal(evaluate({...a,position:{...p,started:now}}).state,'hold')});
+test('KRW tick and costs',()=>{assert.equal(tick(61.4),.1);assert.equal(tick(165),1);assert.equal(tick(9800),5);assert.equal(tick(10000),10);assert.ok(costs(100,100)>-1&&costs(100,100)<0)});
+test('replay reports no win rate if no trades',()=>{const b=rising.map(x=>({...x,o:100,h:100,l:100,c:100}));const r=replay(b,5,5);assert.equal(r.trades,0);assert.equal(r.compound,1)});
