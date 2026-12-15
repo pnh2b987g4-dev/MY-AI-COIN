@@ -5,6 +5,7 @@ const db=Object.fromEntries(symbols.map(s=>[s,{bars:[],trade:null,quote:null,pla
 const key='my-ai-coin-v2';
 let stash={positions:{},fee:5,slip:5};try{const s=JSON.parse(localStorage.getItem(key));if(s&&s.positions&&Number.isFinite(s.fee)&&Number.isFinite(s.slip))stash=s}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(stash));return true}catch{return false}}
+let fallbackTickerAt=0,fallbackBookAt=0;
 let coin='XRP',period=1,ws=null,online=false,lastSocket=0,nextAllowed=0,nextReconnect=0,backoff=11000,inFlight=false,lastState;
 
 const num=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:8}),fmt=x=>Number.isFinite(x)?num.format(x)+'원':'—',tm=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});const kst=t=>Number.isFinite(t)?tm.format(t)+' KST':'—';const pc=x=>(100*x).toFixed(2)+'%';
@@ -30,7 +31,7 @@ function graph(rows){const p=$('plot');p.replaceChildren();
 }
 function render(){
  const now=Date.now(),d=db[coin],p=stash.positions[coin],plan=livePlan(coin,now);
- $('connection').textContent=online?'업비트 연결됨':'업비트 연결 대기';
+ $('connection').textContent=online?'업비트 실시간 연결':d.trade?'스냅샷 · 신호 보류':'업비트 연결 대기';
  $('coinName').textContent=markets[coin]+' · '+coin+'/KRW';
  $('sourceTime').textContent=d.trade?'체결 '+kst(d.trade.t):'체결 시각 대기';
  const e=evaluate({bars:d.bars,trade:d.trade,quote:d.quote,now,online,position:p,fee:stash.fee,slip:stash.slip,plan});lastState=e;
@@ -56,7 +57,7 @@ $('position').onsubmit=ev=>{ev.preventDefault();let f=ev.target,entry=f.elements
 $('clear').onclick=()=>{if(!confirm('이 종목의 보유 입력값을 지울까요? 업비트 주문은 변경되지 않습니다.'))return;delete stash.positions[coin];save();loadForm();render()};
 $('cost').elements.fee.value=stash.fee/100;$('cost').elements.slip.value=stash.slip/100;
 $('cost').onsubmit=ev=>{ev.preventDefault();const f=ev.target;const a=f.elements.fee.valueAsNumber,b=f.elements.slip.valueAsNumber;if(!([a,b].every(x=>Number.isFinite(x)&&x>=0&&x<=5)))return;stash.fee=a*100;stash.slip=b*100;save();showReplay();render()};
-function connect(now){if(ws||now<nextReconnect||now<nextAllowed||document.hidden||!navigator.onLine)return;
+function connect(now){if(ws||inFlight||now<nextReconnect||now<nextAllowed||document.hidden||!navigator.onLine)return;
  nextAllowed=now+11000;
  try{
   const s=new WebSocket('wss://api.upbit.com/websocket/v1');s.binaryType='arraybuffer';ws=s;lastSocket=now;
@@ -73,16 +74,30 @@ function connect(now){if(ws||now<nextReconnect||now<nextAllowed||document.hidden
  }catch{nextReconnect=Date.now()+backoff;backoff=Math.min(backoff*2,120000)}
 }
 async function bootstrap(now){
- if(inFlight||now<nextAllowed||document.hidden||!navigator.onLine||!ws||ws.readyState!==1)return;
+ if(inFlight||now<nextAllowed||document.hidden||!navigator.onLine)return;
  const stale=s=>{const d=db[s];const a=d.bars.at(-1);return now-d.pulled>(d.error?180000:60000)&&(d.bars.length<50||!a||now-a.t>150000||now-d.pulled>600000);};
- const sym=[coin,...symbols.filter(s=>s!==coin)].find(stale);if(!sym)return;
- const d=db[sym];d.pulled=now;inFlight=true;nextAllowed=now+11000;
+ const sym=[coin,...symbols.filter(s=>s!==coin)].find(stale);
+ let kind='candles';
+ if(!online&&(now-fallbackTickerAt>52000||!fallbackTickerAt)){kind='ticker';fallbackTickerAt=now;}
+ else if(!online&&(now-fallbackBookAt>52000||!fallbackBookAt)&&(!sym||db[coin].bars.length)){kind='orderbook';fallbackBookAt=now;}
+ else if(!sym)return;
+ const d=sym?db[sym]:null;
+ if(kind==='candles')d.pulled=now;
+ inFlight=true;nextAllowed=now+11000;
  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),10000);
- try{const r=await fetch('https://api.upbit.com/v1/candles/minutes/1?market=KRW-'+sym+'&count=200',{signal:ctrl.signal,cache:'no-store'});
+ try{
+  const path=kind==='candles'?'candles/minutes/1?market=KRW-'+sym+'&count=200':kind+'?markets='+encodeURIComponent(codes.join(','));
+  const r=await fetch('https://api.upbit.com/v1/'+path,{signal:ctrl.signal,cache:'no-store'});
   if(r.status===429||r.status===418)nextAllowed=Math.max(nextAllowed,Date.now()+(r.status===418?180000:35000),Date.now()+(Number(r.headers.get('Retry-After'))||0)*1000);
   if(!r.ok)throw Error('HTTP '+r.status);
-  const x=await r.json();d.bars=merge(d.bars,x.map(candle));d.error=false;if(coin===sym)showReplay();
- }catch{d.error=true}finally{clearTimeout(timer);inFlight=false}
+  const x=await r.json();
+  if(kind==='candles'){d.bars=merge(d.bars,x.map(candle));d.error=false;if(coin===sym)showReplay();}
+  else for(const row of x){
+   const v=db[(row.market??'').slice(4)];if(!v)continue;
+   if(kind==='ticker'&&row.trade_timestamp>=(v.trade?.t??0))v.trade={p:row.trade_price,t:row.trade_timestamp};
+   if(kind==='orderbook'&&row.timestamp>=(v.quote?.t??0)){const a=row.orderbook_units?.[0];if(a)v.quote={bid:a.bid_price,ask:a.ask_price,t:row.timestamp};}
+  }
+ }catch{if(kind==='candles'&&d)d.error=true}finally{clearTimeout(timer);inFlight=false}
 }
-function tick(){const now=Date.now();if(ws&&(now-lastSocket>35000||!navigator.onLine)){online=false;ws.close();}connect(now);void bootstrap(now);render()}
+function tick(){const now=Date.now();if(ws&&(now-lastSocket>35000||!navigator.onLine)){online=false;ws.close();}if(!ws&&(!nextReconnect||now>=nextReconnect&&now-lastSocket>55000))connect(now);void bootstrap(now);render()}
 marketButtons();loadForm();tick();setInterval(tick,1000);
