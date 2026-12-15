@@ -1,6 +1,6 @@
 import {markets,M,limits,candle,merge,aggregate,setup,evaluate,replay} from './engine.mjs';
 const $=id=>document.getElementById(id),symbols=Object.keys(markets), codes=symbols.map(s=>'KRW-'+s);
-const label={waiting:'대기',entry:'진입 조건 충족',chase:'추격 금지',stale:'데이터 확인 중',hold:'보유',stop:'손절 조건 충족',target:'익절 조건 충족',timeout:'시간 만료'};
+const label={waiting:'대기',entry:'진입 조건 충족',chase:'추격 금지',stale:'신호 보류',hold:'보유',stop:'손절 조건 충족',target:'익절 조건 충족',timeout:'시간 만료'};
 const db=Object.fromEntries(symbols.map(s=>[s,{bars:[],trade:null,quote:null,plan:null,planAt:null,pulled:0,error:false}]));
 const key='my-ai-coin-v2';
 let stash={positions:{},fee:5,slip:5};try{const s=JSON.parse(localStorage.getItem(key));if(s&&s.positions&&Number.isFinite(s.fee)&&Number.isFinite(s.slip))stash=s}catch{}
@@ -17,7 +17,7 @@ function qrow(name,value){const w=node('div','','qrow');w.append(node('span',nam
 function livePlan(s,now){
  const d=db[s],current=setup(d.bars,now);
  if(current.state==='setup'&&d.planAt!==current.at){d.plan=current;d.planAt=current.at;}
- if(current.why?.includes('빈 구간')||current.why?.includes('EMA12 위에 있지'))d.plan=null;
+ if(current.cause||!current.trend||!current.entryDue)d.plan=null;
  if(d.plan&&now<d.plan.expiry)return d.plan;
  return current;
 }
@@ -29,6 +29,8 @@ function graph(rows){const p=$('plot');p.replaceChildren();
  for(const frac of [.2,.5,.8]){const l=document.createElementNS(ns,'line');for(const [k,val] of Object.entries({x1:0,x2:w,y1:h*frac,y2:h*frac,stroke:'#31415a'}))l.setAttribute(k,val);v.append(l)}
  const line=document.createElementNS(ns,'polyline');line.setAttribute('points',a.map((x,i)=>xy(x.c,i).join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#8fedc5');line.setAttribute('stroke-width','3');line.setAttribute('stroke-linejoin','round');v.append(line);p.append(v);
 }
+const rangeText=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)?fmt(a)+' ~ '+fmt(b):'—';
+function quoteValue(v,t,limit,now){return fmt(v)+(Number.isFinite(t)&&now-t>limit?' · 예전 값':'')}
 function render(){
  const now=Date.now(),d=db[coin],p=stash.positions[coin],plan=livePlan(coin,now);
  $('connection').textContent=online?'업비트 실시간 연결':d.trade?'스냅샷 · 신호 보류':'업비트 연결 대기';
@@ -37,11 +39,21 @@ function render(){
  const e=evaluate({bars:d.bars,trade:d.trade,quote:d.quote,now,online,position:p,fee:stash.fee,slip:stash.slip,plan});lastState=e;
  const f=$('flag');const headline=label[e.state];if(f.textContent!==headline)f.textContent=headline;f.dataset.state=e.state;
  $('reason').textContent=e.why;
- $('levels').replaceChildren(...(p?[datum('기록한 매수가',fmt(p.entry)),datum('손절 기준',fmt(p.stop)),datum('익절 기준',fmt(p.target)),datum('비용 반영 추정 손익',fmt(e.estimatedNet))]:[datum('진입 확인가',fmt(e.trigger)),datum('추격 금지 상한',fmt(e.cap)),datum('손절 기준',fmt(e.stop)),datum('1차 익절 기준',fmt(e.target))]));
- $('validUntil').textContent=p?'보유 기록 '+kst(p.started)+(e.state==='hold'?' · 시간 만료 '+kst(p.started+limits.hold):''):e.expiry&&now<e.expiry?'신호 유효 '+kst(e.expiry)+(e.rr?' · 비용 차감 손익비 '+e.rr.toFixed(2):''):'가격은 모의 기준이며, 실제 주문으로 이어지지 않아요.';
+ const ref=$('analysis');ref.replaceChildren();
+ if(!p&&Number.isFinite(e.trigger)){
+  const buy='진입 기준: 직전 12개 1분봉의 고점 '+fmt(e.pivot)+'을 마감가로 넘는지 확인. '+fmt(e.cap)+' 위는 추격하지 않아.';
+  const sell='정리 기준: 1분봉 평균 변동폭 '+fmt(e.atr)+'을 반영해 손절선을 '+fmt(e.stop)+'으로, 상한과 손절선 간격의 2.4배 위에 '+fmt(e.target)+' 목표를 뒀어.';
+  const trend='추세: 마감된 3분봉 '+fmt(e.threeClose)+' vs EMA12 '+fmt(e.average)+'. 1분봉 마지막 마감가 '+fmt(e.lastClose)+'.';
+  ref.append(node('strong',e.state==='entry'?'조건 충족 근거':'조건부 가격을 계산한 이유'),node('p',buy),node('p',sell),node('p',trend));
+  if(Number.isFinite(e.rr))ref.append(node('p','상한에 진입한다고 가정한 비용 차감 손익비 '+e.rr.toFixed(2)+' : 1. 목표에서 1개당 추정 +'+fmt(e.upside)+', 손절에서 추정 −'+fmt(e.loss)+'.'));
+ }
+ if(p)ref.append(node('strong','보유 중 정리 기준'),node('p','입력한 손절가와 목표가를 현재 팔 수 있는 최우선 매수호가와 비교해. 호가가 없으면 시세를 직접 확인해야 해.'));
+
+ $('levels').replaceChildren(...(p?[datum('기록한 매수가',fmt(p.entry)),datum('손절 기준',fmt(p.stop)),datum('익절 기준',fmt(p.target)),datum('비용 반영 추정 손익',fmt(e.estimatedNet))]:[datum(e.state==='entry'?'진입 허용 구간':'조건부 진입 구간',rangeText(e.trigger,e.cap)),datum('넘으면 추격 금지',fmt(e.cap)),datum('진입 후 손절 기준',fmt(e.stop)),datum('진입 후 1차 익절 기준',fmt(e.target))]));
+ $('validUntil').textContent=p?'보유 기록 '+kst(p.started)+(e.state==='hold'?' · 시간 만료 '+kst(p.started+limits.hold):''):e.state==='entry'&&e.expiry&&now<e.expiry?'신호 유효 '+kst(e.expiry)+(e.rr?' · 비용 차감 손익비 '+e.rr.toFixed(2):''):e.updated?'차트 기준 '+kst(e.updated)+' · 조건부 가격은 지금 매수하라는 뜻이 아니야.':'차트가 모이기 전에는 가격을 추정하지 않아요.';
  $('fill').disabled=!(e.state==='entry'&&e.stop&&e.target&&!p);
  const q=d.quote;const spread=q?2*(q.ask-q.bid)/(q.ask+q.bid):null;
- $('quotes').replaceChildren(qrow('마지막 체결가',fmt(d.trade?.p)),qrow('매수 시 매도호가',fmt(q?.ask)),qrow('매도 시 매수호가',fmt(q?.bid)),qrow('호가 차이',spread===null?'—':pc(spread)),qrow('호가 수신',q?kst(q.t):'—'));
+ $('quotes').replaceChildren(qrow('마지막 체결가',quoteValue(d.trade?.p,d.trade?.t,limits.tradeAge,now)),qrow('매수 시 매도호가',quoteValue(q?.ask,q?.t,limits.quoteAge,now)),qrow('매도 시 매수호가',quoteValue(q?.bid,q?.t,limits.quoteAge,now)),qrow('호가 차이',spread===null?'—':pc(spread)),qrow('호가 수신',q?kst(q.t):'—'));
  $('openUpbit').href='https://upbit.com/exchange?code=CRIX.UPBIT.KRW-'+coin;
  for(const b of $('periods').children)b.setAttribute('aria-pressed',String(Number(b.dataset.m)===period));
  const bars=period===1?d.bars.filter(b=>b.t+M<=now):aggregate(d.bars,period,now);
@@ -79,7 +91,7 @@ async function bootstrap(now){
  const sym=[coin,...symbols.filter(s=>s!==coin)].find(stale);
  let kind='candles';
  if(!online&&(now-fallbackTickerAt>52000||!fallbackTickerAt)){kind='ticker';fallbackTickerAt=now;}
- else if(!online&&(now-fallbackBookAt>52000||!fallbackBookAt)&&(!sym||db[coin].bars.length)){kind='orderbook';fallbackBookAt=now;}
+ else if((!online||(!db[coin].quote||now-db[coin].quote.t>limits.quoteAge))&&(now-fallbackBookAt>30000||!fallbackBookAt)&&(!sym||db[coin].bars.length>=45)){kind='orderbook';fallbackBookAt=now;}
  else if(!sym)return;
  const d=sym?db[sym]:null;
  if(kind==='candles')d.pulled=now;
