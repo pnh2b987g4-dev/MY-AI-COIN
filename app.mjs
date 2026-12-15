@@ -1,3 +1,4 @@
+import {analogTarget} from './analog.mjs?v=analog1';
 import {markets,M,limits,candle,merge,aggregate,setup,evaluate,replay} from './engine.mjs';
 const $=id=>document.getElementById(id),symbols=Object.keys(markets), codes=symbols.map(s=>'KRW-'+s);
 const label={waiting:'대기',entry:'진입 조건 충족',chase:'추격 금지',stale:'신호 보류',hold:'보유',stop:'손절 조건 충족',target:'익절 조건 충족',timeout:'시간 만료'};
@@ -36,20 +37,29 @@ function render(){
  $('connection').textContent=online?'업비트 실시간 연결':d.trade?'스냅샷 · 신호 보류':'업비트 연결 대기';
  $('coinName').textContent=markets[coin]+' · '+coin+'/KRW';
  $('sourceTime').textContent=d.trade?'체결 '+kst(d.trade.t):'체결 시각 대기';
- const e=evaluate({bars:d.bars,trade:d.trade,quote:d.quote,now,online,position:p,fee:stash.fee,slip:stash.slip,plan});lastState=e;
+ if(!p&&(d.modelFor!==plan.updated||d.modelCap!==plan.cap||d.modelStop!==plan.stop||d.modelCount!==d.bars.length)){
+  d.modelFor=plan.updated;d.modelCap=plan.cap;d.modelStop=plan.stop;d.modelCount=d.bars.length;
+  d.model=analogTarget(d.bars,plan,now);
+ }
+ const model=!p&&now-plan.updated<=5*M?d.model:null;
+ const priced=model?.target?{...plan,target:model.target}:plan;
+ let e=evaluate({bars:d.bars,trade:d.trade,quote:d.quote,now,online,position:p,fee:stash.fee,slip:stash.slip,plan:priced});
+ if(!p&&!model?.target&&e.state==='entry')e={...e,state:'waiting',why:(model?.samples??0)<6?'가격 기준은 있지만 비교할 만한 과거 구간이 부족해 관망이야.':'비슷한 과거 구간에서 손절 전 상승 여유가 충분하지 않아 관망이야.'};
+ lastState=e;
+ $('modelBasis').textContent=p?'직접 저장한 손절·익절가 기준':model?.target?'유사 패턴 분석 · 과거 '+model.samples+'개 구간':(model?.samples??0)>=6?'유사 패턴 분석 · 상승 여유 부족':'차트 기준만 표시 · AI 표본 부족';
  const f=$('flag');const headline=label[e.state];if(f.textContent!==headline)f.textContent=headline;f.dataset.state=e.state;
  $('reason').textContent=e.why;
  const ref=$('analysis');ref.replaceChildren();
  if(!p&&Number.isFinite(e.trigger)){
   const buy='진입 기준: 직전 12개 1분봉의 고점 '+fmt(e.pivot)+'을 마감가로 넘는지 확인. '+fmt(e.cap)+' 위는 추격하지 않아.';
-  const sell='정리 기준: 1분봉 평균 변동폭 '+fmt(e.atr)+'을 반영해 손절선을 '+fmt(e.stop)+'으로, 상한과 손절선 간격의 2.4배 위에 '+fmt(e.target)+' 목표를 뒀어.';
+  const sell='손절 '+fmt(e.stop)+'은 최근 1분봉 평균 변동폭 '+fmt(e.atr)+'을 반영했어. '+(model?.target?'목표 '+fmt(e.target)+'은 비슷한 과거 '+model.samples+'개 구간에서 진입가 도달 후 최대 15분간 손절 전 상승폭의 중앙값을 반영했어. 기본 목표를 넘기지는 않아.':'표시된 '+fmt(e.target)+'은 차트 규칙의 참고 목표고, AI가 제시한 매도가는 아니야.');
   const trend='추세: 마감된 3분봉 '+fmt(e.threeClose)+' vs EMA12 '+fmt(e.average)+'. 1분봉 마지막 마감가 '+fmt(e.lastClose)+'.';
   ref.append(node('strong',e.state==='entry'?'조건 충족 근거':'조건부 가격을 계산한 이유'),node('p',buy),node('p',sell),node('p',trend));
   if(Number.isFinite(e.rr))ref.append(node('p','상한에 진입한다고 가정한 비용 차감 손익비 '+e.rr.toFixed(2)+' : 1. 목표에서 1개당 추정 +'+fmt(e.upside)+', 손절에서 추정 −'+fmt(e.loss)+'.'));
  }
  if(p)ref.append(node('strong','보유 중 정리 기준'),node('p','입력한 손절가와 목표가를 현재 팔 수 있는 최우선 매수호가와 비교해. 호가가 없으면 시세를 직접 확인해야 해.'));
 
- $('levels').replaceChildren(...(p?[datum('기록한 매수가',fmt(p.entry)),datum('손절 기준',fmt(p.stop)),datum('익절 기준',fmt(p.target)),datum('비용 반영 추정 손익',fmt(e.estimatedNet))]:[datum(e.state==='entry'?'진입 허용 구간':'조건부 진입 구간',rangeText(e.trigger,e.cap)),datum('넘으면 추격 금지',fmt(e.cap)),datum('진입 후 손절 기준',fmt(e.stop)),datum('진입 후 1차 익절 기준',fmt(e.target))]));
+ $('levels').replaceChildren(...(p?[datum('기록한 매수가',fmt(p.entry)),datum('손절 기준',fmt(p.stop)),datum('익절 기준',fmt(p.target)),datum('비용 반영 추정 손익',fmt(e.estimatedNet))]:[datum(e.state==='entry'?'지금 살 수 있는 호가':'조건부 매수 구간',e.state==='entry'?fmt(d.quote.ask):rangeText(e.trigger,e.cap)),datum('매수 상한 · 넘으면 관망',fmt(e.cap)),datum('팔기 · 손절가',fmt(e.stop)),datum(model?.target?'팔기 · AI 반영 목표가':'팔기 · 참고 목표가',fmt(e.target))]));
  $('validUntil').textContent=p?'보유 기록 '+kst(p.started)+(e.state==='hold'?' · 시간 만료 '+kst(p.started+limits.hold):''):e.state==='entry'&&e.expiry&&now<e.expiry?'신호 유효 '+kst(e.expiry)+(e.rr?' · 비용 차감 손익비 '+e.rr.toFixed(2):''):e.updated?'차트 기준 '+kst(e.updated)+' · 조건부 가격은 지금 매수하라는 뜻이 아니야.':'차트가 모이기 전에는 가격을 추정하지 않아요.';
  $('fill').disabled=!(e.state==='entry'&&e.stop&&e.target&&!p);
  const q=d.quote;const spread=q?2*(q.ask-q.bid)/(q.ask+q.bid):null;

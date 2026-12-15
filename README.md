@@ -19,3 +19,6 @@
 - 지금까지 합의한 통합 개발 프롬프트: [PROMPT.md](PROMPT.md).
 
 [업비트 WebSocket](https://docs.upbit.com/kr/reference/websocket-guide) · [캔들](https://docs.upbit.com/kr/reference/list-candles-minutes) · [호가 단위](https://docs.upbit.com/kr/docs/krw-market-info) · [요청 제한](https://docs.upbit.com/kr/reference/rate-limits)
+
+### 유사 패턴 목표가
+기존 차트 돌파·호가 조건은 그대로 두고, 브라우저에서 최근 마감 1분봉과 비슷한 과거 흐름을 골라 익절 목표를 조정합니다. 현재와 비교하는 항목은 최근 변화폭, 고점과의 거리, 봉의 움직임, 변동성입니다. 목표는 비교 구간의 진입가 도달 이후 최대 15분 동안 손절 전 상승폭의 중앙값과 기존 목표 중 낮은 값입니다. 비교 표본이 6개 미만이거나 상승 여유가 없으면 기존 차트 가격을 참고로만 표시하고 신규 진입 신호는 내지 않습니다. 별도 AI 서버나 API 키가 없으며 모델의 예측력에 대한 검증을 완료한 것은 아닙니다.
