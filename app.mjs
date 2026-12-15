@@ -1,3 +1,4 @@
+import {shouldRefresh,analysisStamp} from './refresh.mjs?v=minute1';
 import {analogTarget} from './analog.mjs?v=analog1';
 import {markets,M,limits,candle,merge,aggregate,setup,evaluate,replay} from './engine.mjs';
 const $=id=>document.getElementById(id),symbols=Object.keys(markets), codes=symbols.map(s=>'KRW-'+s);
@@ -32,16 +33,24 @@ function graph(rows){const p=$('plot');p.replaceChildren();
 }
 const rangeText=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)?fmt(a)+' ~ '+fmt(b):'—';
 function quoteValue(v,t,limit,now){return fmt(v)+(Number.isFinite(t)&&now-t>limit?' · 예전 값':'')}
+function refreshAnalysis(d,now){
+ const history=d.bars.length+':'+(d.bars.at(-1)?.t??'');
+ if(shouldRefresh(d.analysis?.stamp,now,history)){
+  const plan=livePlan(coin,now);
+  const ready=Number.isFinite(plan.trigger);
+  const model=ready?analogTarget(d.bars,plan,now):null;
+  d.analysis={plan,model,stamp:analysisStamp(now,history,ready)};
+ }
+ return d.analysis;
+}
 function render(){
- const now=Date.now(),d=db[coin],p=stash.positions[coin],plan=livePlan(coin,now);
+ const now=Date.now(),d=db[coin],p=stash.positions[coin],analysis=refreshAnalysis(d,now),plan=analysis.plan;
  $('connection').textContent=online?'업비트 실시간 연결':d.trade?'스냅샷 · 신호 보류':'업비트 연결 대기';
  $('coinName').textContent=markets[coin]+' · '+coin+'/KRW';
  $('sourceTime').textContent=d.trade?'체결 '+kst(d.trade.t):'체결 시각 대기';
- if(!p&&(d.modelFor!==plan.updated||d.modelCap!==plan.cap||d.modelStop!==plan.stop||d.modelCount!==d.bars.length)){
-  d.modelFor=plan.updated;d.modelCap=plan.cap;d.modelStop=plan.stop;d.modelCount=d.bars.length;
-  d.model=analogTarget(d.bars,plan,now);
- }
- const model=!p&&now-plan.updated<=5*M?d.model:null;
+ const model=!p&&now-plan.updated<=5*M?analysis.model:null;
+ const refreshText='1분마다 자동 분석'+(analysis.stamp.ready?' · 마지막 분석 '+kst(analysis.stamp.at):' · 캔들 대기 중');
+ if($('analysisRefresh').textContent!==refreshText)$('analysisRefresh').textContent=refreshText;
  const priced=model?.target?{...plan,target:model.target}:plan;
  let e=evaluate({bars:d.bars,trade:d.trade,quote:d.quote,now,online,position:p,fee:stash.fee,slip:stash.slip,plan:priced});
  if(!p&&!model?.target&&e.state==='entry')e={...e,state:'waiting',why:(model?.samples??0)<6?'가격 기준은 있지만 비교할 만한 과거 구간이 부족해 관망이야.':'비슷한 과거 구간에서 손절 전 상승 여유가 충분하지 않아 관망이야.'};
@@ -122,4 +131,5 @@ async function bootstrap(now){
  }catch{if(kind==='candles'&&d)d.error=true}finally{clearTimeout(timer);inFlight=false}
 }
 function tick(){const now=Date.now();if(ws&&(now-lastSocket>35000||!navigator.onLine)){online=false;ws.close();}if(!ws&&(!nextReconnect||now>=nextReconnect&&now-lastSocket>55000))connect(now);void bootstrap(now);render()}
-marketButtons();loadForm();tick();setInterval(tick,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+marketButtons();loadForm();tick();setInterval(()=>{if(!document.hidden)tick()},1000);
