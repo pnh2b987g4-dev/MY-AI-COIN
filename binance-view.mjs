@@ -29,12 +29,15 @@ function showMarkets(){
  $('market-status').textContent=all?'거래 중 '+all.length.toLocaleString('ko-KR')+'쌍 · 검색 결과 '+v.length.toLocaleString('ko-KR')+'쌍':inflight.has(market)?'바이낸스 목록 확인 중':'목록을 불러오지 못했어요. 지금 갱신을 눌러 다시 시도해 주세요.';
  $('market-page').textContent=v.length?(page+1)+' / '+pages:v.length===0&&all?'결과 없음':'';
  $('prev').disabled=page===0;$('next').disabled=page+1>=pages;
- const options=v.slice(page*pageSize,(page+1)*pageSize).map(row=>{
-  const b=document.createElement('button');b.type='button';b.textContent=row.base+'/'+row.quote+(row.symbol.includes('_')?' · '+(contractLabel(row)==='무기한'?'무기한':row.symbol.split('_').at(-1)):'');
+ const options=v.slice(page*pageSize,(page+1)*pageSize).map((row,i)=>{
+  const b=document.createElement('button');b.type='button';
+  const order=document.createElement('span');order.className='list-order';order.textContent=String(page*pageSize+i+1);
+  const name=document.createElement('span');name.className='list-symbol';name.textContent=row.base+'/'+row.quote+(row.symbol.includes('_')?' · '+(contractLabel(row)==='무기한'?'무기한':row.symbol.split('_').at(-1)):'');
+  b.append(order,name);
   const t=pro?.feed.tick(market,row.symbol);
   if(t){const sub=document.createElement('small');sub.className='market-tick';sub.textContent=fmt(t.price,row.quote)+' · '+(t.change>0?'+':'')+t.change.toFixed(2)+'%'+(Date.now()-t.at>90000?' · 지연':'');b.append(sub);}
   b.title=row.symbol+(row.contract?' · '+row.contract:'');b.setAttribute('aria-label',row.symbol+(row.contract?' · '+contractLabel(row):''));b.setAttribute('aria-pressed',String(selected?.symbol===row.symbol));
-  b.addEventListener('click',()=>{selected=row;remembered.set(market,row);showMarkets();chartLoading();$('chart-title').scrollIntoView({block:'nearest'});});return b;
+  b.addEventListener('click',()=>openRow(row));return b;
  });
  $('market-list').replaceChildren(...options);
 }
@@ -47,13 +50,14 @@ async function lookup(m){
   const r=await fetch(listURL(m),{credentials:'omit',signal:controller.signal,cache:'no-store'});
   if(!r.ok)throw Error('Unavailable');
   const items=readMarkets(await r.json(),m);catalogs.set(m,items);catalogTimes.set(m,Date.now());
-  if(m===market&&wanted){const match=items.find(r=>r.symbol===wanted);wanted=null;if(match){selected=match;remembered.set(m,match);changed=true;}}
+  if(m===market&&wanted){const match=items.find(r=>r.symbol===wanted);wanted=null;if(match)openRow(match);}
   if(m===market&&(!selected||!items.some(x=>x.symbol===selected.symbol))){
    selected=items.find(x=>x.symbol===(m==='coin'?'BTCUSD_PERP':'BTCUSDT'))??items[0]??null;
    if(selected)remembered.set(m,selected);changed=true;
   }
  }catch{}finally{clearTimeout(timeout);inflight.delete(m);if(m===market){showMarkets();if(changed)chartLoading();if(catalogs.has(m)&&!ranked.has(m))void refreshRank();}}
 }
+function openRow(row){selected=row;remembered.set(market,row);showMarkets();chartLoading();if(pro)pro.openDetail();else document.querySelector('[data-pro-panel=detail]').hidden=false;}
 function chartLoading(){
  pro?.selectionChanged();
  render(selected?(cache.has(key())?'갱신 중 · 마지막으로 받은 값':'바이낸스 공개 시세 확인 중'):'목록에서 종목을 선택하세요.');
@@ -138,17 +142,17 @@ function renderRank(){
  more.hidden=view.results.length<=rankLimit;more.setAttribute('aria-expanded',String(rankExpanded));
  more.textContent=rankExpanded?'상위 '+rankLimit+'개만 보기':'전체 '+view.results.length+'개 보기';
  slice.forEach((r,i)=>{
-  const item=document.createElement('div');item.className='rank-row';
-  const desc=document.createElement('div');desc.className='rank-main';
-  const title=document.createElement('strong'),badge=document.createElement('span'),state=document.createElement('span'),line=document.createElement('p'),top=document.createElement('div');
+  const item=document.createElement('button');item.type='button';item.className='rank-row';item.setAttribute('aria-label',(i+1)+'위 '+r.symbol+' '+r.grade+'등급 상세 보기');
+  const desc=document.createElement('span');desc.className='rank-main';
+  const title=document.createElement('strong'),badge=document.createElement('span'),state=document.createElement('span'),line=document.createElement('span'),top=document.createElement('span');
   top.className='rank-topline';title.textContent=(i+1)+'. '+r.symbol;
   badge.className='rank-badge';badge.dataset.grade=r.grade;badge.textContent=r.grade+'등급 · '+r.score+'점';
   state.className='rank-state';state.textContent=expired?'지난 값':r.watch?'상승 관찰':'대기';state.dataset.watch=String(!expired&&r.watch);
   top.append(title,badge,state);
-  line.textContent='5분 '+(r.move>0?'+':'')+r.move.toFixed(2)+'% · 거래대금 '+r.relative.toFixed(2)+'배 · 호가차 '+r.spread.toFixed(3)+'%';
-  desc.append(top,line);const btn=document.createElement('button');btn.type='button';btn.textContent='차트';btn.setAttribute('aria-label',r.symbol+' 차트 보기');
-  btn.addEventListener('click',()=>{const row=catalogs.get(market)?.find(x=>x.symbol===r.symbol);if(row){selected=row;remembered.set(market,row);showMarkets();chartLoading();pro?.chooseTab('catalog');$('chart-title').scrollIntoView({block:'nearest'});}});
-  item.append(desc,btn);list.append(item);
+  line.className='rank-subline';line.textContent='5분 '+(r.move>0?'+':'')+r.move.toFixed(2)+'% · 거래대금 '+r.relative.toFixed(2)+'배 · 호가차 '+r.spread.toFixed(3)+'%';
+  desc.append(top,line);const arrow=document.createElement('span');arrow.className='list-chevron';arrow.setAttribute('aria-hidden','true');arrow.textContent='›';
+  item.addEventListener('click',()=>{const row=catalogs.get(market)?.find(x=>x.symbol===r.symbol);if(row)openRow(row);});
+  item.append(desc,arrow);list.append(item);
  });
 }
 $('rank-more').addEventListener('click',()=>{rankExpanded=!rankExpanded;renderRank()});
@@ -177,12 +181,12 @@ for(const b of buttons)b.addEventListener('click',()=>{
 $('refresh').addEventListener('click',()=>{void lookup(market);void refresh()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();schedule()});
 showMarkets();chartLoading();void lookup(market);schedule();
-import('./pro-view.mjs?v=analysis1').then(({mountPro})=>{
+import('./pro-view.mjs?v=list1').then(({mountPro})=>{
  pro=mountPro({
   getMarket:()=>market,getSelection:()=>selected,getCatalog:m=>catalogs.get(m),
   onListRefresh:()=>{if(!document.activeElement?.closest?.('#market-list'))showMarkets();},
   selectMarket:m=>marketButtons.find(b=>b.dataset.market===m)?.click(),
   focusChart:s=>{const row=catalogs.get(market)?.find(r=>r.symbol===s);
-   if(!row){wanted=s;void lookup(market);return;}selected=row;remembered.set(market,row);showMarkets();chartLoading();$('chart-title').scrollIntoView({block:'nearest'});}
+   if(!row){if(!catalogs.has(market)){wanted=s;void lookup(market);}return;}openRow(row);}
  });$('pro-boot').hidden=true;
 }).catch(err=>{console.error(err);$('pro-boot').textContent='확장 기능을 불러오지 못했어요. 기본 차트와 등급표는 계속 사용할 수 있어요.';});

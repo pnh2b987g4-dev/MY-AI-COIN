@@ -26,7 +26,7 @@ export function mountPro({getSelection,getMarket,getCatalog,onListRefresh,select
  const tabs=[...document.querySelectorAll('[data-pro-tab]')],panels=[...document.querySelectorAll('[data-pro-panel]')];
  const marked=load('my-ai-coin-favourites',[]);const fav=new Set(Array.isArray(marked)?marked.filter(x=>typeof x==='string').slice(0,500):[]);
  const preferences=load('my-ai-coin-pro-preferences',{});let theme=preferences?.theme==='light'?'light':'dark';document.documentElement.dataset.theme=theme;
- let activeTab='home', generation=0, analysis=null, currentKey='', activeMode='scalp', lastAnalysisAt=0, analysisBusy=false, lastList=0, lastQuote=0,lastObservation=0;
+ let activeTab='home', detailOrigin='home', detailScroll=0, detailHadHistory=false, generation=0, analysis=null, currentKey='', activeMode='scalp', lastAnalysisAt=0, analysisBusy=false, lastList=0, lastQuote=0,lastObservation=0;
  const sampled=new Map();let marketMood=null, marketPanels, news;
  const feed=createMarketFeed({onUpdate:handleFeed});
  const getRow=()=>{const selected=getSelection();return selected?{...selected,market:getMarket()}:null};
@@ -48,9 +48,11 @@ export function mountPro({getSelection,getMarket,getCatalog,onListRefresh,select
  function chooseTab(name){
   if(!panels.some(p=>p.dataset.proPanel===name))return;
   activeTab=name;
-  for(const p of panels)p.hidden=p.dataset.proPanel!==name&&!(name==='home'&&p.dataset.proPanel==='catalog');
+  for(const p of panels)p.hidden=p.dataset.proPanel!==name;
+  document.documentElement.dataset.coinView=name;
   for(const t of tabs)t.setAttribute('aria-current',t.dataset.proTab===name&&(!t.dataset.marketTab||t.dataset.marketTab===getMarket())?'page':'false');
   if(name==='analysis')void runAnalysis();
+  if(name!=='detail'&&name!=='home')window.scrollTo(0,0);
   if(name==='scan')drawScanner();
   if(name==='favorites')drawFavorites();
   if(['mood','futures','flow'].includes(name))marketPanels.refresh();
@@ -74,12 +76,32 @@ export function mountPro({getSelection,getMarket,getCatalog,onListRefresh,select
   by('live-time').textContent=c?.symbol?c.symbol+' · '+(c.source??'시세 없음')+' · '+timed(t?.at)+(age>90000&&t?' · 오래된 24시간 수치':''):'종목을 선택하세요.';
   marks.disabled=!c?.symbol;marks.textContent=c&&fav.has(c.market+':'+c.symbol)?'관심 종목에서 제거':'관심 종목에 추가';
  }
+ function openDetail(){
+  if(activeTab!=='detail'){
+   detailOrigin=activeTab;detailScroll=window.scrollY;detailHadHistory=false;
+   try{history.pushState({...history.state,coinDetail:true},'');detailHadHistory=true}catch{}
+  }
+  chooseTab('detail');window.scrollTo(0,0);by('chart-title').focus({preventScroll:true});
+ }
+ function closeDetail(){
+  if(activeTab!=='detail')return;
+  if(detailHadHistory&&history.state?.coinDetail){history.back();return}
+  restoreDetailOrigin();
+ }
+ function restoreDetailOrigin(){
+  const y=detailScroll;detailHadHistory=false;chooseTab(detailOrigin);requestAnimationFrame(()=>window.scrollTo(0,y));
+ }
+ window.addEventListener('popstate',e=>{
+  if(e.state?.coinDetail&&activeTab!=='detail'){detailHadHistory=true;chooseTab('detail');window.scrollTo(0,0);}
+  else if(activeTab==='detail'&&!e.state?.coinDetail)restoreDetailOrigin();
+ });
+ by('detail-back').addEventListener('click',closeDetail);
  function drawFavorites(){
   const root=by('favorites-list');root.replaceChildren();
   for(const key of fav){
    const [market,symbol]=key.split(':');if(!symbol||!['spot','usds','coin'].includes(market))continue;
    const b=el('button',symbol+' · '+(market==='spot'?'현물':market==='coin'?'COIN-M':'USDⓈ-M'));
-   b.addEventListener('click',()=>{selectMarket(market);focusChart(symbol);chooseTab('catalog')});root.append(b);
+   b.addEventListener('click',()=>{selectMarket(market);focusChart(symbol)});root.append(b);
   }
   if(!root.childElementCount)root.append(el('p','시세 화면에서 관심 종목을 추가하면 이곳에 나타나요.'));
  }
@@ -109,7 +131,7 @@ export function mountPro({getSelection,getMarket,getCatalog,onListRefresh,select
    const group=el('div');group.append(el('h3',title));
    for(const x of a.filter(v=>v.pct*sign>0).sort((x,y)=>sign*(y.pct-x.pct)).slice(0,8)){
     const b=el('button',x.symbol+' '+(x.pct>0?'+':'')+pc(x.pct));
-    b.addEventListener('click',()=>{focusChart(x.symbol);chooseTab('catalog')});group.append(b);
+    b.addEventListener('click',()=>{focusChart(x.symbol)});group.append(b);
    }
    if(group.childElementCount===1)group.append(el('p','해당 관측 없음','small'));list.append(group);
   }
@@ -191,5 +213,5 @@ export function mountPro({getSelection,getMarket,getCatalog,onListRefresh,select
  document.addEventListener('visibilitychange',()=>{feed.setVisible(!document.hidden);if(!document.hidden){lastQuote=0;void monitor()}});
  window.addEventListener('pagehide',()=>{feed.stop();clearInterval(clock)},{once:true});
  chooseTab('home');selectionChanged();
- return {selectionChanged,feed,fav,chooseTab,drawLive};
+ return {selectionChanged,feed,fav,chooseTab,openDetail,drawLive};
 }

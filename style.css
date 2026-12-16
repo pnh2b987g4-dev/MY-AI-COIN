@@ -52,3 +52,20 @@ select{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .first-look .rank-row button{flex:none;min-height:38px}
 #rank-more{margin:0 0 10px;width:100%;min-height:40px}
 @media(max-width:440px){.hero{padding:11px 0;margin-bottom:10px}.hero h1{font-size:25px}.head{padding:11px 0}.first-look{padding:13px}.rank-head .eyebrow{font-size:.64rem}.primary-nav button{padding:5px}.rank-state,.rank-badge{font-size:.71rem}}
+
+/* No cards in display lists. Selecting the row swaps the entire content view. */
+[data-coin-view=detail] .hero,[data-coin-view=detail] .pro-nav{display:none}
+.detail-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:1px 0 10px}
+.detail-toolbar button{min-height:44px;padding-left:0;background:none;border:0;color:var(--blue)}
+.first-look{background:transparent;border:0;box-shadow:none;padding-inline:0!important}
+.rank-list,.market-list{display:block;gap:0;margin-top:10px;border-top:1px solid var(--line)}
+.first-look .rank-row,.market-list>button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;min-height:55px;margin:0;padding:9px 3px;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none}
+.first-look .rank-row:focus-visible,.market-list>button:focus-visible{outline-offset:-2px}
+.rank-subline{display:block;color:var(--sub);font-size:.75rem;margin-top:3px}
+.rank-badge,.rank-state{border:0;padding:0;margin-left:2px;border-radius:0}
+.list-chevron{color:var(--sub);font-size:1.5rem;flex:none;padding:0 4px}
+.market-list>button[aria-pressed=true]{border-color:var(--line)}
+.list-order{min-width:2.2rem;text-align:right;color:var(--sub);font-variant-numeric:tabular-nums}
+.list-symbol{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:750}
+.market-list .market-tick{text-align:right;min-width:0;flex:0 1 auto}
+#rank-more{background:transparent;border:0;color:var(--blue)}
