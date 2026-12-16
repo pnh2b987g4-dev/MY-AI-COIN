@@ -1,10 +1,58 @@
-import {endpoint,closedCandles,freshness,recentChange,chartSegments} from './binance-feed.mjs?v=1';
+import {closedCandles,freshness,recentChange,chartSegments} from './binance-feed.mjs?v=1';
+import {labels,listURL,readMarkets,filterMarkets,candleURL,original} from './binance-markets.mjs?v=2';
 const $=id=>document.getElementById(id);
-const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2});
+const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:10});
 const date=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-const price=n=>number.format(n)+' USDT';
+const fmt=(n,unit)=>number.format(n)+' '+unit;
 const cache=new Map();
 let period=1, request=null, timer=null;
+let market='usds', selected={symbol:'BTCUSDT',base:'BTC',quote:'USDT',contract:'PERPETUAL'}, page=0;
+const catalogs=new Map(), inflight=new Map(), remembered=new Map([['usds',selected]]), pageSize=30;
+const marketButtons=[...document.querySelectorAll('[data-market]')];
+const key=()=>market+':'+selected?.symbol+':'+period;
+function contractLabel(row){return row.contract==='PERPETUAL'?'무기한':row.contract?'만기형':''}
+function showMarkets(){
+ for(const b of marketButtons)b.setAttribute('aria-pressed',String(b.dataset.market===market));
+ const all=catalogs.get(market), v=filterMarkets(all??[],$('market-search').value), pages=Math.max(1,Math.ceil(v.length/pageSize));
+ page=Math.max(0,Math.min(page,pages-1));
+ $('market-status').textContent=all?'거래 중 '+all.length.toLocaleString('ko-KR')+'쌍 · 검색 결과 '+v.length.toLocaleString('ko-KR')+'쌍':inflight.has(market)?'바이낸스 목록 확인 중':'목록을 불러오지 못했어요. 지금 갱신을 눌러 다시 시도해 주세요.';
+ $('market-page').textContent=v.length?(page+1)+' / '+pages:v.length===0&&all?'결과 없음':'';
+ $('prev').disabled=page===0;$('next').disabled=page+1>=pages;
+ const options=v.slice(page*pageSize,(page+1)*pageSize).map(row=>{
+  const b=document.createElement('button');b.type='button';b.textContent=row.base+'/'+row.quote+(row.symbol.includes('_')?' · '+(contractLabel(row)==='무기한'?'무기한':row.symbol.split('_').at(-1)):'');
+  b.title=row.symbol+(row.contract?' · '+row.contract:'');b.setAttribute('aria-label',row.symbol+(row.contract?' · '+contractLabel(row):''));b.setAttribute('aria-pressed',String(selected?.symbol===row.symbol));
+  b.addEventListener('click',()=>{selected=row;remembered.set(market,row);showMarkets();chartLoading();$('chart-title').scrollIntoView({block:'nearest'});});return b;
+ });
+ $('market-list').replaceChildren(...options);
+}
+async function lookup(m){
+ if(catalogs.has(m)||inflight.has(m))return;
+ const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
+ inflight.set(m,controller);if(m===market)showMarkets();
+ let changed=false;
+ try{
+  const r=await fetch(listURL(m),{credentials:'omit',signal:controller.signal,cache:'no-store'});
+  if(!r.ok)throw Error('Unavailable');
+  const items=readMarkets(await r.json(),m);catalogs.set(m,items);
+  if(m===market&&(!selected||!items.some(x=>x.symbol===selected.symbol))){
+   selected=items.find(x=>x.symbol===(m==='coin'?'BTCUSD_PERP':'BTCUSDT'))??items[0]??null;
+   if(selected)remembered.set(m,selected);changed=true;
+  }
+ }catch{}finally{clearTimeout(timeout);inflight.delete(m);if(m===market){showMarkets();if(changed)chartLoading();}}
+}
+function chartLoading(){
+ render(selected?(cache.has(key())?'갱신 중 · 마지막으로 받은 값':'바이낸스 공개 시세 확인 중'):'목록에서 종목을 선택하세요.');
+ if(selected)void refresh();
+}
+for(const b of marketButtons)b.addEventListener('click',()=>{
+ const m=b.dataset.market;if(m===market)return;
+ request?.controller.abort();request=null;$('refresh').disabled=false;
+ market=m;selected=remembered.get(m)??null;page=0;
+ showMarkets();chartLoading();void lookup(m);
+});
+$('market-search').addEventListener('input',()=>{page=0;showMarkets()});
+$('prev').addEventListener('click',()=>{page--;showMarkets();$('market-title').scrollIntoView({block:'nearest'});});
+$('next').addEventListener('click',()=>{page++;showMarkets();$('market-title').scrollIntoView({block:'nearest'});});
 const buttons=[...document.querySelectorAll('[data-period]')];
 const svg=(tag,attrs={})=>{const node=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs)) node.setAttribute(k,v);return node};
 function draw(rows){
@@ -12,7 +60,7 @@ function draw(rows){
  const w=680,h=170,pad=12,lo=Math.min(...rows.map(r=>r.l)),hi=Math.max(...rows.map(r=>r.h));
  const t0=rows[0].t,t1=rows.at(-1).t,span=t1-t0||1;
  const x=r=>pad+(r.t-t0)/span*(w-pad*2),y=r=>h-pad-(r.c-lo)/(hi-lo||1)*(h-pad*2);
- const plot=svg('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-label':'바이낸스 BTCUSDT '+period+'분봉 종가 흐름'});
+ const plot=svg('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-label':'바이낸스 '+selected.symbol+' '+period+'분봉 종가 흐름'});
  for(const level of [0.25,0.5,0.75])plot.append(svg('line',{x1:0,x2:w,y1:h*level,y2:h*level,stroke:'#31415a'}));
  for(const part of chartSegments(rows,period)){
   if(part.length===1){const b=part[0];plot.append(svg('circle',{cx:x(b),cy:y(b),r:3,fill:'#8fedc5'}));continue}
@@ -21,29 +69,33 @@ function draw(rows){
  p.append(plot);
 }
 function render(status=''){
- const rows=cache.get(period)??[],last=rows.at(-1),ch=recentChange(rows,period);
+ const rows=selected?(cache.get(key())??[]):[],last=rows.at(-1),ch=recentChange(rows,period);
+ $('chart-title').textContent=selected?selected.symbol+' · '+labels[market]+' 가격 흐름':labels[market]+' · 가격 흐름';
+ $('exchange-link').hidden=!selected;
+ if(selected)$('exchange-link').href=original(market,selected);
+ $('volume-label').textContent=market==='coin'?'해당 봉 거래량':'해당 봉 거래대금';
  const state=freshness(rows,period,Date.now());
  $('feed-status').textContent=status||(state==='stale'?'지연된 데이터 · 현재 시세 아님':state==='fresh'?'공개 시세 수신 · '+period+'분봉':'아직 확인된 데이터 없음');
- $('close').textContent=last?price(last.c):'—';
+ $('close').textContent=last?fmt(last.c,selected.quote):'—';
  $('change').textContent=ch===null?'—':(ch>0?'+':'')+ch.toFixed(2)+'%';
- $('volume').textContent=last?price(last.amount):'—';
+ $('volume').textContent=last?fmt(last.amount,market==='coin'?selected.base:selected.quote):'—';
  $('chartNote').textContent=last?'마지막 마감 '+date.format(last.closeTime)+' KST · 마감된 '+period+'분봉 '+rows.length+'개 · 누락 구간은 선을 잇지 않아요.':'마감된 봉만 표시합니다.';
  draw(rows);
 }
 async function refresh(){
- const p=period;if(request?.p===p)return;
+ if(!selected)return;const p=period,k=key(),m=market,s=selected.symbol;if(request?.k===k)return;
  request?.controller.abort();
- const state={p,controller:new AbortController()};request=state;
+ const state={k,controller:new AbortController()};request=state;
  const timeout=setTimeout(()=>state.controller.abort(),9000);
  $('refresh').disabled=true;
  try{
-  const res=await fetch(endpoint(p),{signal:state.controller.signal,cache:'no-store',credentials:'omit'});
+  const res=await fetch(candleURL(m,s,p),{signal:state.controller.signal,cache:'no-store',credentials:'omit'});
   if(!res.ok)throw new Error('Unavailable');
   const rows=closedCandles(await res.json(),p,Date.now());if(!rows.length)throw new Error('No closed candles');
   if(request!==state)return;
-  cache.set(p,rows);render();
+  cache.set(k,rows);render();
  }catch{
-  if(request===state)render(cache.has(p)?'갱신 실패 · 마지막으로 받은 값':'바이낸스 공개 시세에 연결하지 못했어요.');
+  if(request===state)render(cache.has(k)?'갱신 실패 · 마지막으로 받은 값':'바이낸스 공개 시세에 연결하지 못했어요.');
  }finally{
   clearTimeout(timeout);if(request===state){request=null;$('refresh').disabled=false;}
  }
@@ -52,8 +104,8 @@ function schedule(){clearTimeout(timer);if(document.hidden)return;timer=setTimeo
 for(const b of buttons)b.addEventListener('click',()=>{
  const p=Number(b.dataset.period);if(p===period)return;
  period=p;for(const other of buttons)other.setAttribute('aria-pressed',String(other===b));
- render(cache.has(p)?'갱신 중 · 마지막으로 받은 값':'바이낸스 공개 시세 확인 중');void refresh();
+ chartLoading();
 });
-$('refresh').addEventListener('click',()=>void refresh());
+$('refresh').addEventListener('click',()=>{void lookup(market);void refresh()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();schedule()});
-void refresh();schedule();
+showMarkets();chartLoading();void lookup(market);schedule();
