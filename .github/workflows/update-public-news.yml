@@ -1,0 +1,26 @@
+name: Public news feed check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/collect-news.py'
+      - 'tests/test_collect_news.py'
+      - 'news.mjs'
+      - 'tests/news.test.mjs'
+      - '.github/workflows/update-public-news.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run parser and classifier fixtures
+        run: |
+          python3 -m unittest discover -s tests -p test_collect_news.py
+          node --test tests/news.test.mjs
+      - name: Validate the real news feeds
+        run: python3 scripts/collect-news.py --strict --output /tmp/my-ai-coin-public-news.json

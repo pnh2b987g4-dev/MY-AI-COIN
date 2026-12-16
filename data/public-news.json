@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "checkedAt": "2026-12-16T04:33:31Z",
+  "sources": {
+    "DL News": {
+      "status": "ok",
+      "lastSuccess": "2026-12-16T04:33:31Z",
+      "count": 11
+    },
+    "U.S. SEC": {
+      "status": "ok",
+      "lastSuccess": "2026-12-16T04:33:31Z",
+      "count": 2
+    },
+    "Federal Reserve Board": {
+      "status": "ok",
+      "lastSuccess": "2026-12-16T04:33:31Z",
+      "count": 4
+    }
+  },
+  "articles": [
+    {
+      "title": "Cards overtake cash in eurozone shops for the first time",
+      "source": "DL News",
+      "url": "https://www.dlnews.com/articles/regulation/cards-overtake-cash-in-eurozone-shops-for-the-first-time/",
+      "publishedAt": "2026-12-15T20:31:16Z",
+      "tags": []
+    },
+    {
+      "title": "Nvidia futures volume hit $4.2 billion on Hyperliquid before earnings",
+      "source": "DL News",
+      "url": "https://www.dlnews.com/articles/markets/nvidia-futures-volume-hits-usd42-billion-on-hyperliquid/",
+      "publishedAt": "2026-12-15T20:28:33Z",
+      "tags": []
+    },
+    {
+      "title": "Federal Reserve issues FOMC statement",
+      "source": "Federal Reserve Board",
+      "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+      "publishedAt": "2026-12-09T19:00:00Z",
+      "tags": [
+        "Monetary Policy"
+      ]
+    },
+    {
+      "title": "Federal Reserve Board and Federal Open Market Committee release economic projections from the December 8-9 FOMC meeting",
+      "source": "Federal Reserve Board",
+      "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209b.htm",
+      "publishedAt": "2026-12-09T19:00:00Z",
+      "tags": [
+        "Monetary Policy"
+      ]
+    },
+    {
+      "title": "SEC Proposes Amendments to Broker-Dealer Financial Responsibility Requirements for Crypto Assets",
+      "source": "U.S. SEC",
+      "url": "https://www.sec.gov/newsroom/press-releases/2026-126-sec-proposes-amendments-broker-dealer-financial-responsibility-requirements-crypto-assets",
+      "publishedAt": "2026-12-08T14:06:33Z",
+      "tags": []
+    },
+    {
+      "title": "Hong Kong launches digital asset platform for debt securities",
+      "source": "DL News",
+      "url": "https://www.dlnews.com/articles/markets/hong-kong-launches-digital-asset-platform-for-debt-securities/",
+      "publishedAt": "2026-12-01T19:10:56Z",
+      "tags": []
+    },
+    {
+      "title": "Nvidia agrees to $290 million settlement in shareholder suit over crypto mining",
+      "source": "DL News",
+      "url": "https://www.dlnews.com/articles/regulation/nvidia-agrees-to-usd290-million-settlement-in-shareholder-suit-over-crypto-mining/",
+      "publishedAt": "2026-12-01T19:09:13Z",
+      "tags": []
+    },
+    {
+      "title": "Why Forest Bai left fund management to build an AI trading tool",
+      "source": "DL News",
+      "url": "https://www.dlnews.com/articles/people-culture/forest-bai-on-building-mojo-for-crypto-traders/",
+      "publishedAt": "2026-12-01T18:45:56Z",
+      "tags": []
+    },
+    {
+      "title": "HSBC RedCoin stablecoin surpasses 100,000 users in first month",
+      "source": "DL News",
+      "url": "https://www.dlnews.com/articles/markets/hsbc-redcoin-stablecoin-surpasses-100000-users-in-first-month/",
+      "publishedAt": "2026-11-30T20:39:27Z",
+      "tags": []
+    },
+    {
+      "title": "Ukraine’s parliament approves bill to regulate and tax crypto assets",
+      "source": "DL News",
+      "url": "https://www.dlnews.com/articles/regulation/ukraines-parliament-approves-bill-to-regulate-and-tax-crypto-assets/",
+      "publishedAt": "2026-11-30T20:34:14Z",
+      "tags": []
+    },
+    {
+      "title": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026",
+      "source": "Federal Reserve Board",
+      "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261124a.htm",
+      "publishedAt": "2026-11-24T19:00:00Z",
+      "tags": [
+        "Monetary Policy"
+      ]
+    },
+    {
+      "title": "Fed Governor Waller warns of \"zombie chains\" as tokenization grows",
+      "source": "DL News",
+      "url": "https://www.dlnews.com/articles/regulation/fed-governor-waller-warns-of-zombie-chains-as-tokenization-grows/",
+      "publishedAt": "2026-11-24T17:15:43Z",
+      "tags": []
+    },
+    {
+      "title": "CFTC approves Backpack to run derivatives exchange and clearinghouse",
+      "source": "DL News",
+      "url": "https://www.dlnews.com/articles/regulation/cftc-approves-backpack-to-run-derivatives-exchange-and-clearinghouse/",
+      "publishedAt": "2026-11-24T17:14:09Z",
+      "tags": []
+    },
+    {
+      "title": "Binance obtains $6.5 billion freezing order for stolen crypto",
+      "source": "DL News",
+      "url": "https://www.dlnews.com/articles/regulation/binance-obtains-usd65-billion-freezing-order-for-stolen-crypto/",
+      "publishedAt": "2026-11-23T22:08:13Z",
+      "tags": []
+    },
+    {
+      "title": "CFTC orders Kalshi to pause certain Trump speech contracts",
+      "source": "DL News",
+      "url": "https://www.dlnews.com/articles/regulation/cftc-orders-kalshi-to-pause-certain-trump-speech-contracts/",
+      "publishedAt": "2026-11-23T22:07:21Z",
+      "tags": []
+    },
+    {
+      "title": "SEC: Eight Entities Used Fake Crypto Asset Trading Platforms to Steal More Than $37 Million From U.S. Investors",
+      "source": "U.S. SEC",
+      "url": "https://www.sec.gov/newsroom/press-releases/2026-115-sec-eight-entities-used-fake-crypto-asset-trading-platforms-steal-more-37-million-us-investors",
+      "publishedAt": "2026-11-19T14:39:02Z",
+      "tags": []
+    },
+    {
+      "title": "Minutes of the Federal Open Market Committee, October 27-28, 2026",
+      "source": "Federal Reserve Board",
+      "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm",
+      "publishedAt": "2026-11-18T19:00:00Z",
+      "tags": [
+        "Monetary Policy"
+      ]
+    }
+  ]
+}
