@@ -177,7 +177,7 @@ for(const b of buttons)b.addEventListener('click',()=>{
 $('refresh').addEventListener('click',()=>{void lookup(market);void refresh()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();schedule()});
 showMarkets();chartLoading();void lookup(market);schedule();
-import('./pro-view.mjs?v=easy1').then(({mountPro})=>{
+import('./pro-view.mjs?v=analysis1').then(({mountPro})=>{
  pro=mountPro({
   getMarket:()=>market,getSelection:()=>selected,getCatalog:m=>catalogs.get(m),
   onListRefresh:()=>{if(!document.activeElement?.closest?.('#market-list'))showMarkets();},

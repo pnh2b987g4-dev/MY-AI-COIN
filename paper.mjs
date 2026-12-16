@@ -170,22 +170,7 @@ export function mountPaper({paperRoot,calculatorRoot,getContext=()=>null,getQuot
   p.current=el(doc,'div');p.history=el(doc,'ol');p.graph=el(doc,'div');const details=el(doc,'details');details.append(el(doc,'summary','가상 거래 기록 (최신 50건)'),p.history);
   paperRoot.replaceChildren(el(doc,'h2','모의투자'),el(doc,'p','실제 주문 없음. 모의 자동 손절·익절은 페이지를 열고 해당 종목의 최신 호가가 들어오는 동안만 동작해요. 새 호가가 들어온 가격에 체결한 것으로 계산하므로 지정한 가격을 건너뛸 수 있어요.'),el(doc,'p','USDT 잔액을 사용하는 단순 가상 증거금 모델입니다. 수수료·슬리피지는 가정이며 펀딩비·유지증거금 구간·거래소 실제 청산가는 반영하지 않아요. 가상 증거금과 주문 수수료를 넘는 손실은 이 모형에서 반영되지 않아요.'),p.context,setup,form,p.message,p.summary,p.storage,el(doc,'h3','모의 보유 현황'),p.current,el(doc,'h3','실현 누적 손익'),p.graph,details);
  }
- if(calculatorRoot){
-  const form=el(doc,'form'), result=el(doc,'div'), state=el(doc,'p');state.setAttribute('role','status');
-  const balance=number(doc,ledger.initial,'0.01'),risk=number(doc,'1','0.01','100'),entry=number(doc,''),stop=number(doc,''),target=number(doc,''),lev=number(doc,'1','1','10','1'),fee=number(doc,'.10','0','2'),slip=number(doc,'.05','0','2'),side=selectSide(doc);
-  compact(balance,risk,entry,stop,target,lev,fee,slip);
-  const prefill=button(doc,'선택한 USDT 시세 넣기');
-  prefill.addEventListener('click',()=>{const q=get();if(!marketOK(q)||!positive(q.price)){say(state,'USDT 종목의 가격을 확인할 수 없어요.');return;}entry.value=q.price;say(state,q.symbol+' 참고 가격을 넣었어요. 가상 체결가는 아닙니다.');});
-  row(doc,form,label(doc,balance,'전체 자산(USDT)'),label(doc,risk,'거래당 최대 손실(%)'),label(doc,side,'방향'),label(doc,lev,'배율'));
-  row(doc,form,label(doc,entry,'진입가'),label(doc,stop,'손절가'),label(doc,target,'목표가'),prefill);
-  row(doc,form,label(doc,fee,'편도 수수료(%)'),label(doc,slip,'편도 슬리피지(%)'),button(doc,'규모 계산','submit'));
-  form.addEventListener('submit',e=>{e.preventDefault();try{
-   const x=riskSize({balance:one(balance),riskPct:one(risk),side:side.value,leverage:one(lev),entry:one(entry),stop:one(stop),target:one(target),fee:one(fee)/100,slip:one(slip)/100});
-   const list=el(doc,'ul');for(const v of ['계산한 수량 '+format(x.qty),'포지션 규모 '+format(x.notional)+' USDT · 가상 증거금 '+format(x.margin)+' USDT','손절 시 예상 손실 '+format(x.estimatedLoss)+' USDT (설정 한도 '+format(x.maxLoss)+')','목표가 도달 시 예상 순손익 '+format(x.estimatedGain)+' USDT · 거래 수수료 '+format(x.fees)+' USDT','손익분기 가격 '+format(x.breakEven)+' USDT · 예상 손익비 '+format(x.rr)+':1','전체 자산 대비 투입 비중 '+format(x.weight)+'%'])list.append(el(doc,'li',v));
-   result.replaceChildren(list);say(state,'비용을 반영한 계산 결과입니다.');
-  }catch(err){result.replaceChildren();say(state,err.message)}});
-  calculatorRoot.replaceChildren(el(doc,'h2','투자금 계산기'),el(doc,'p','설정한 최대 손실 범위에서 수량을 계산합니다. 급변·체결 지연으로 실제 손실이 더 커질 수 있어요. 강제청산 모델은 아닙니다.'),form,state,result);
- }
+ if(calculatorRoot)mountCalculator({root:calculatorRoot,getContext,initial:ledger.initial});
  tick();
  function loadPlan({side,stop,target,margin}={}){
   if(!paperRoot||!marketOK(get())||!SIDES.includes(side)||!positive(stop)||!positive(target)||get().market==='spot'&&side!=='long')return false;
@@ -193,4 +178,24 @@ export function mountPaper({paperRoot,calculatorRoot,getContext=()=>null,getQuot
   say(data.message,'분석 조건을 가져왔어요. 가상 진입 버튼을 눌러야 체결합니다.');return true;
  }
  return {tick,loadPlan,refresh:()=>tick(),getState:()=>JSON.parse(JSON.stringify(ledger)),destroy:()=>{destroyed=true;}};
+}
+
+
+export function mountCalculator({root:calculatorRoot,getContext=()=>null,initial=1000}={}){
+ if(!calculatorRoot)return;const doc=calculatorRoot.ownerDocument;
+ const get=()=>{try{return getContext()}catch{return null}};
+  const form=el(doc,'form'), result=el(doc,'div'), state=el(doc,'p');state.setAttribute('role','status');
+  const balance=number(doc,initial,'0.01'),risk=number(doc,'1','0.01','100'),entry=number(doc,''),stop=number(doc,''),target=number(doc,''),lev=number(doc,'1','1','10','1'),fee=number(doc,'.10','0','2'),slip=number(doc,'.05','0','2'),side=selectSide(doc);
+  compact(balance,risk,entry,stop,target,lev,fee,slip);
+  const prefill=button(doc,'선택한 USDT 시세 넣기');
+  prefill.addEventListener('click',()=>{const q=get();if(!marketOK(q)||!positive(q.price)){say(state,'USDT 종목의 가격을 확인할 수 없어요.');return;}entry.value=q.price;say(state,q.symbol+' 참고 가격을 넣었어요. 실제 체결가는 아닙니다.');});
+  row(doc,form,label(doc,balance,'전체 자산(USDT)'),label(doc,risk,'거래당 최대 손실(%)'),label(doc,side,'방향'),label(doc,lev,'배율'));
+  row(doc,form,label(doc,entry,'진입가'),label(doc,stop,'손절가'),label(doc,target,'목표가'),prefill);
+  row(doc,form,label(doc,fee,'편도 수수료(%)'),label(doc,slip,'편도 슬리피지(%)'),button(doc,'규모 계산','submit'));
+  form.addEventListener('submit',e=>{e.preventDefault();try{
+   const x=riskSize({balance:one(balance),riskPct:one(risk),side:side.value,leverage:one(lev),entry:one(entry),stop:one(stop),target:one(target),fee:one(fee)/100,slip:one(slip)/100});
+   const list=el(doc,'ul');for(const v of ['계산한 수량 '+format(x.qty),'포지션 규모 '+format(x.notional)+' USDT · 예상 증거금 '+format(x.margin)+' USDT','손절 시 예상 손실 '+format(x.estimatedLoss)+' USDT (설정 한도 '+format(x.maxLoss)+')','목표가 도달 시 예상 순손익 '+format(x.estimatedGain)+' USDT · 거래 수수료 '+format(x.fees)+' USDT','손익분기 가격 '+format(x.breakEven)+' USDT · 예상 손익비 '+format(x.rr)+':1','전체 자산 대비 투입 비중 '+format(x.weight)+'%'])list.append(el(doc,'li',v));
+   result.replaceChildren(list);say(state,'비용을 반영한 계산 결과입니다.');
+  }catch(err){result.replaceChildren();say(state,err.message)}});
+  calculatorRoot.replaceChildren(el(doc,'h2','투자금 계산기'),el(doc,'p','설정한 최대 손실 범위에서 수량을 계산합니다. 급변·체결 지연으로 실제 손실이 더 커질 수 있어요. 강제청산 모델은 아닙니다.'),form,state,result);
 }

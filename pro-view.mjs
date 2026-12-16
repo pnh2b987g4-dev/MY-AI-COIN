@@ -1,6 +1,6 @@
 import {createMarketFeed,intervals} from './market-live.mjs?v=pro1';
 import {analyzeTechnical,MODES,TIMEFRAMES} from './technical.mjs?v=pro1';
-import {mountPaper} from './paper.mjs?v=pro1';
+import {mountCalculator} from './paper.mjs?v=analysis1';
 import {mountReplay} from './replay-lab.mjs?v=pro1';
 import {mountMarketPanels} from './market-panels.mjs?v=pro1';
 import {mountRecords} from './records.mjs?v=pro1';
@@ -37,7 +37,7 @@ export function mountPro({getSelection,getMarket,getCatalog,onListRefresh,select
   if(fav.has(key))fav.delete(key);else if(fav.size<500)fav.add(key);
   save('my-ai-coin-favourites',[...fav]);drawLive();drawFavorites();onListRefresh();
  });
- const paper=mountPaper({paperRoot:by('pro-paper'),calculatorRoot:by('pro-calc'),getContext,getQuote:row=>feed.context(row)});
+ mountCalculator({root:by('pro-calc'),getContext});
  const records=mountRecords({recordRoot:by('pro-records'),settingsRoot:by('pro-alerts'),alertRoot:by('pro-live-alert'),getContext});
  mountReplay({root:by('pro-backtest'),getContext});
  marketPanels=mountMarketPanels({moodRoot:by('pro-mood'),futuresRoot:by('pro-futures'),flowRoot:by('pro-flow'),getContext,onMood:v=>{marketMood=v}});
@@ -132,11 +132,7 @@ export function mountPro({getSelection,getMarket,getCatalog,onListRefresh,select
     plan.append(card('조건부 진입범위',p.entryRange.map(num).join(' ~ ')),card('1·2·3차 목표',p.targets.map(num).join(' / ')),card('손절 기준',num(p.stop)),card('비용 반영 1차 손익비',num(p.rr)+' : 1'),card('비용 반영 목표별 수익률',p.netReturns.map(x=>pc(x*100)).join(' / ')),card('분석 모드의 보유 범위',p.hold));
     section.append(plan,el('p',p.conditions+'. '+p.invalidation+'. 표시 가격은 지정가·호가 단위에 맞춘 주문값이 아닙니다.','small'));
     if(context.quoteAt&&Number.isFinite(context.price))records.observeAnalysis({symbol:context.symbol,market:context.market,mode:activeMode,direction:r.direction,at:r.at,price:r.direction==='short'?context.bid:context.ask,score:r.score,grade:r.grade,status:r.status==='conditional-ready'?'candidate':r.status,stop:p.stop,targets:p.targets,warnings:r.warnings,reasons:r.components.map(x=>x.reason),favorite:fav.has(context.market+':'+context.symbol),trend:r.indicators?.trend===1?'up':r.indicators?.trend===-1?'down':undefined,risk:r.risk?.score,volumeRatio:r.indicators?.relativeVolume});
-    if(context.quote==='USDT'&&context.market!=='coin'){
-     const prefill=el('button','모의투자에 가격 기준 넣기');
-     prefill.addEventListener('click',()=>{chooseTab('paper');paper.loadPlan({side:r.direction,stop:p.stop,target:p.targets[0]});});
-     section.append(prefill);
-    }
+
    }
    for(const w of r.warnings)section.append(el('p',w,'small pro-warning'));
    const det=el('details');det.append(el('summary','점수 근거와 시간봉, 지표 펼쳐 보기'));
@@ -176,11 +172,9 @@ export function mountPro({getSelection,getMarket,getCatalog,onListRefresh,select
  async function monitor(){
   if(document.hidden)return;feed.maintain();const row=getRow();if(!row)return;
   if(Date.now()-lastQuote>9500){
-   lastQuote=Date.now();const open=paper.getState().positions.map(p=>({market:p.market,symbol:p.symbol,quote:'USDT'}));
-   const rows=[...new Map([row,...open].map(r=>[r.market+':'+r.symbol,r])).values()].slice(0,10);
-   await Promise.all(rows.map(r=>feed.quote(r)));drawLive();
-   const safe=rows.map(r=>{const c=feed.context(r);return c?.quoteAt?{...c,price:(c.bid+c.ask)/2}:c}).filter(Boolean);
-   paper.tick(safe);for(const c of safe)records.tick(c);
+   lastQuote=Date.now();await feed.quote(row);drawLive();
+   const c=feed.context(row);
+   if(c?.quoteAt)records.tick({...c,price:(c.bid+c.ask)/2});
   }
   if(activeTab==='analysis'&&!analysisBusy&&(Math.floor(Date.now()/TIMEFRAMES[MODES[activeMode].entry])!==Math.floor(lastAnalysisAt/TIMEFRAMES[MODES[activeMode].entry])))void runAnalysis();
  }

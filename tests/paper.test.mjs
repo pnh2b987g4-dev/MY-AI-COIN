@@ -72,3 +72,21 @@ test('UI wiring: prefill never opens a position; submit and reload preserve the 
  assert.equal(p.getState().positions.length,0);assert.equal(p.getState().trades[0].reason,'target');
  const p2=mountPaper({paperRoot,calculatorRoot,getContext,storage});assert.equal(p2.getState().trades.length,1);
 });
+test('calculator alone neither loads nor writes legacy paper trades',async()=>{
+ const {mountCalculator}=await import('../paper.mjs');
+ class El {
+  constructor(doc,type){this.ownerDocument=doc;this.type=type;this.children=[];this.events={};this.style={};this.textContent='';this.value=''}
+  append(...xs){this.children.push(...xs)}replaceChildren(...xs){this.children=xs}setAttribute(){}
+  addEventListener(k,fn){this.events[k]=fn}
+ }
+ const doc={createElement:t=>new El(doc,t)},root=doc.createElement('section');
+ const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ const writes=[];Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){writes.push('access');throw Error('must not load paper ledger')}});
+ try{
+  mountCalculator({root,getContext:()=>({market:'spot',symbol:'BTCUSDT',price:100,quote:'USDT'})});
+  const every=n=>[n,...n.children.flatMap(every)];const nodes=every(root);
+  assert.ok(nodes.some(x=>x.textContent==='규모 계산'));
+  assert.ok(!nodes.some(x=>x.textContent==='가상 진입'));
+  assert.deepEqual(writes,[]);
+ }finally{if(old)Object.defineProperty(globalThis,'localStorage',old);else delete globalThis.localStorage;}
+});
