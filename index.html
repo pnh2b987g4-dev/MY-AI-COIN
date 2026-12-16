@@ -1,9 +1,14 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101623"><title>MY AI COIN · 바이낸스 거래쌍</title><link rel="stylesheet" href="./style.css"><style>.catalog-search{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}.catalog-search input{min-width:160px;flex:1;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.market-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:6px;margin:8px 0 14px}.market-list button{text-align:left;overflow-wrap:anywhere}.market-list button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}[data-market][aria-pressed=true]{border-color:var(--mint);color:var(--mint)}</style></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101623"><title>MY AI COIN · 바이낸스 거래쌍</title><link rel="stylesheet" href="./style.css"><style>.catalog-search{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}.catalog-search input{min-width:160px;flex:1;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.market-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:6px;margin:8px 0 14px}.market-list button{text-align:left;overflow-wrap:anywhere}.market-list button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}[data-market][aria-pressed=true]{border-color:var(--mint);color:var(--mint)}.rank-list{display:grid;gap:8px;margin:12px 0}.rank-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;flex-wrap:wrap}.rank-row p{margin:3px 0 0;color:var(--sub);font-size:.8rem}.rank-row b{color:var(--mint)}.rank-row button{white-space:nowrap}</style></head>
 <body><header class="shell head"><a href="./" class="brand"><span>↗</span> MY AI COIN</a><span class="pill demo">읽기 전용</span></header>
 <main class="shell">
 <div class="hero"><div><p class="eyebrow">BINANCE · PUBLIC MARKET DATA</p><h1>바이낸스 거래쌍</h1><p>현물·USDⓈ-M 선물·COIN-M 선물의 거래 중인 종목을 찾아보세요.</p></div></div>
-<section class="panel" aria-labelledby="market-title"><h2 id="market-title">거래쌍 목록</h2>
+<section class="panel" aria-labelledby="rank-title">
+<div class="row"><h2 id="rank-title">5분 단타 후보 등급표</h2><button id="rank-refresh" type="button">등급 다시 계산</button></div>
+<p class="small">선택한 시장에서 24시간 거래대금 상위 USDT 12개를 비교해요. 선물은 무기한만 포함합니다. 전체 거래쌍 목록은 아래에서 볼 수 있어요.</p>
+<p id="rank-status" role="status">시장 목록 확인 중</p><div id="rank-list" class="rank-list"></div>
+<details><summary>등급 읽는 법</summary><p class="small">100점 기준 A 80점 이상, B 65점 이상, C 50점 이상, D 50점 미만. 최근 5분 가격 흐름과 고점 돌파, 거래대금, 매수·매도 호가 차이를 반영해요. 관찰 후보는 최근 마감봉의 상승 돌파와 거래대금 증가, 비용 조건까지 맞은 경우예요. 왕복 비용은 호가 차이 외 0.20%를 가정하며 실제 수수료나 체결 비용과 다를 수 있어요. 계좌를 연결하지 않으며, 점수는 수익 확률이 아니고 전략의 수익성이 검증된 것도 아니에요.</p></details>
+</section><section class="panel" aria-labelledby="market-title"><h2 id="market-title">거래쌍 목록</h2>
 <div class="seg" aria-label="시장 선택"><button type="button" data-market="spot">현물</button><button type="button" data-market="usds" aria-pressed="true">USDⓈ-M 선물</button><button type="button" data-market="coin">COIN-M 선물</button></div>
 <label class="catalog-search">거래쌍 검색 <input id="market-search" type="search" placeholder="예: XRP, ETHUSDT" autocomplete="off"></label>
 <p id="market-status" class="small" role="status">바이낸스 목록 확인 중</p>
@@ -20,4 +25,4 @@
 <div class="actions"><a id="exchange-link" href="https://www.binance.com/en/futures/BTCUSDT" target="_blank" rel="noopener noreferrer">바이낸스 원본 차트 ↗</a><button id="refresh" type="button">지금 갱신</button></div>
 </section>
 <footer>페이지를 보는 동안 1분마다 갱신 · 진행 중인 봉 제외 · 계좌 연결 및 주문 없음</footer>
-</main><script type="module" src="./binance-view.mjs?v=2"></script></body></html>
+</main><script type="module" src="./binance-view.mjs?v=3"></script></body></html>

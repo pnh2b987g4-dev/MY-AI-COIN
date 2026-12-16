@@ -13,7 +13,7 @@ export function readMarkets(data,market){
  for(const x of data.symbols){
   if(!x|| (market==='coin'?(x.contractStatus??x.status):x.status)!=='TRADING'||
     (market==='spot'&&x.isSpotTradingAllowed===false) || ![x.symbol,x.baseAsset,x.quoteAsset].every(valid))continue;
-  out.set(x.symbol,{symbol:x.symbol,base:x.baseAsset,quote:x.quoteAsset,contract:market==='spot'?'':(x.contractType??'')});
+  out.set(x.symbol,{symbol:x.symbol,base:x.baseAsset,quote:x.quoteAsset,contract:market==='spot'?'':(x.contractType??''),underlying:x.underlyingType??''});
  }
  return [...out.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol,'en'));
 }

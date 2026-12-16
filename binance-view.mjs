@@ -1,5 +1,6 @@
+import {feeds,screen} from './binance-grade.mjs?v=1';
 import {closedCandles,freshness,recentChange,chartSegments} from './binance-feed.mjs?v=1';
-import {labels,listURL,readMarkets,filterMarkets,candleURL,original} from './binance-markets.mjs?v=2';
+import {labels,listURL,readMarkets,filterMarkets,candleURL,original} from './binance-markets.mjs?v=3';
 const $=id=>document.getElementById(id);
 const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:10});
 const date=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -7,6 +8,7 @@ const fmt=(n,unit)=>number.format(n)+' '+unit;
 const cache=new Map();
 let period=1, request=null, timer=null;
 let market='usds', selected={symbol:'BTCUSDT',base:'BTC',quote:'USDT',contract:'PERPETUAL'}, page=0;
+const ranked=new Map();let rankRequest=null;
 const catalogs=new Map(), inflight=new Map(), remembered=new Map([['usds',selected]]), pageSize=30;
 const marketButtons=[...document.querySelectorAll('[data-market]')];
 const key=()=>market+':'+selected?.symbol+':'+period;
@@ -38,7 +40,7 @@ async function lookup(m){
    selected=items.find(x=>x.symbol===(m==='coin'?'BTCUSD_PERP':'BTCUSDT'))??items[0]??null;
    if(selected)remembered.set(m,selected);changed=true;
   }
- }catch{}finally{clearTimeout(timeout);inflight.delete(m);if(m===market){showMarkets();if(changed)chartLoading();}}
+ }catch{}finally{clearTimeout(timeout);inflight.delete(m);if(m===market){showMarkets();if(changed)chartLoading();if(catalogs.has(m)&&!ranked.has(m))void refreshRank();}}
 }
 function chartLoading(){
  render(selected?(cache.has(key())?'갱신 중 · 마지막으로 받은 값':'바이낸스 공개 시세 확인 중'):'목록에서 종목을 선택하세요.');
@@ -47,7 +49,8 @@ function chartLoading(){
 for(const b of marketButtons)b.addEventListener('click',()=>{
  const m=b.dataset.market;if(m===market)return;
  request?.controller.abort();request=null;$('refresh').disabled=false;
- market=m;selected=remembered.get(m)??null;page=0;
+ rankRequest?.controller.abort();rankRequest=null;
+ market=m;selected=remembered.get(m)??null;page=0;renderRank();if(catalogs.has(m)&&!ranked.has(m))void refreshRank();
  showMarkets();chartLoading();void lookup(m);
 });
 $('market-search').addEventListener('input',()=>{page=0;showMarkets()});
@@ -100,7 +103,44 @@ async function refresh(){
   clearTimeout(timeout);if(request===state){request=null;$('refresh').disabled=false;}
  }
 }
-function schedule(){clearTimeout(timer);if(document.hidden)return;timer=setTimeout(()=>{void refresh();schedule()},60000-Date.now()%60000+1700)}
+function renderRank(){
+ const view=ranked.get(market), supported=Object.hasOwn(feeds,market), pending=rankRequest?.market===market;
+ const expired=view&&Date.now()-view.checkedAt>120000;
+ $('rank-refresh').disabled=!supported||pending||!catalogs.has(market);
+ const status=$('rank-status'), list=$('rank-list');list.replaceChildren();
+ if(!supported){status.textContent='COIN-M은 등급 비교 대상이 아니에요. 아래 목록과 차트는 볼 수 있어요.';return}
+ if(pending){status.textContent='최근 마감 1분봉과 호가로 등급 계산 중';return}
+ if(!view){status.textContent=catalogs.has(market)?'등급 다시 계산을 눌러주세요.':'시장 목록 확인 중';return}
+ if(view.error){status.textContent='바이낸스 데이터 조회 실패 · 등급 보류';return}
+ status.textContent=(expired?'지난 등급 · 현재 관찰 신호 아님 · ':'')+date.format(view.checkedAt)+' KST · 평가 '+view.results.length+' / '+view.candidates+'개'+(view.results.length<view.candidates?' · 데이터 부족 종목 제외':'')+(view.results.length&&!view.results.some(r=>r.watch)?' · 지금은 관찰 조건 충족 없음':'');
+ if(!view.results.length){status.textContent+=' · 평가 가능한 종목 없음';return}
+ view.results.forEach((r,i)=>{
+  const item=document.createElement('div');item.className='rank-row';
+  const desc=document.createElement('div'),title=document.createElement('strong'),badge=document.createElement('b'),line=document.createElement('p');
+  title.textContent=(i+1)+'위 '+r.symbol+' · ';badge.textContent=r.grade+'등급 '+r.score+'점';title.append(badge);
+  line.textContent='5분 '+(r.move>0?'+':'')+r.move.toFixed(2)+'% · 거래대금 '+r.relative.toFixed(2)+'배 · 호가 차이 '+r.spread.toFixed(3)+'% · '+(expired?'지난 값':r.watch?'상승 관찰 후보':'대기');
+  desc.append(title,line);const btn=document.createElement('button');btn.type='button';btn.textContent='차트 보기';btn.setAttribute('aria-label',r.symbol+' 차트 보기');
+  btn.addEventListener('click',()=>{const row=catalogs.get(market)?.find(x=>x.symbol===r.symbol);if(row){selected=row;remembered.set(market,row);showMarkets();chartLoading();$('chart-title').scrollIntoView({block:'nearest'});}});
+  item.append(desc,btn);list.append(item);
+ });
+}
+async function refreshRank(){
+ const m=market, catalog=catalogs.get(m);
+ if(!Object.hasOwn(feeds,m)||!catalog||rankRequest?.market===m)return;
+ const state={market:m,controller:new AbortController()};rankRequest=state;renderRank();
+ const timeout=setTimeout(()=>state.controller.abort(),22000);
+ try{
+  const data=await screen({market:m,catalog,parseCandles:closedCandles,getJSON:async url=>{
+   const res=await fetch(url,{credentials:'omit',cache:'no-store',signal:state.controller.signal});if(!res.ok)throw Error('Public data unavailable');return res.json();
+  }});
+  if(rankRequest===state)ranked.set(m,data);
+ }catch{if(rankRequest===state)ranked.set(m,{error:true});}
+ finally{clearTimeout(timeout);if(rankRequest===state){rankRequest=null;renderRank();}}
+}
+$('rank-refresh').addEventListener('click',()=>void refreshRank());
+// Re-render expired results without repeatedly fetching all markets.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderRank()});
+function schedule(){clearTimeout(timer);if(document.hidden)return;timer=setTimeout(()=>{void refresh();renderRank();schedule()},60000-Date.now()%60000+1700)}
 for(const b of buttons)b.addEventListener('click',()=>{
  const p=Number(b.dataset.period);if(p===period)return;
  period=p;for(const other of buttons)other.setAttribute('aria-pressed',String(other===b));

@@ -1,0 +1,10 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {MINUTE,assess,grade,selectCandidates} from '../binance-grade.mjs';
+const t=1800000000000, now=t+25*MINUTE+1000;
+const bars=Array.from({length:25},(_,i)=>({t:t+i*MINUTE,closeTime:t+(i+1)*MINUTE,c:100+(i>=20?(i-19)*.12:0),h:100.01+(i>=20?(i-19)*.12:0),l:99.99,amount:i>=20?2:1}));
+const input={ticker:{symbol:'BTCUSDT',quoteVolume:'1000000000'},book:{askPrice:'100.61',bidPrice:'100.60',time:now-100},bars,now};
+test('eligible market and USDT filters, ranks by quote turnover',()=>{assert.deepEqual(selectCandidates([{symbol:'BTCUSDT',quote:'USDT',contract:'PERPETUAL'},{symbol:'BTCEUR',quote:'EUR',contract:'PERPETUAL'},{symbol:'FUT',quote:'USDT',contract:'CURRENT_QUARTER'}],[{symbol:'BTCEUR',quoteVolume:'999'},{symbol:'BTCUSDT',quoteVolume:'10'},{symbol:'FUT',quoteVolume:'500'}],'usds').map(r=>r.symbol),['BTCUSDT'])});
+test('strong closed candles and small spread can produce a watch candidate',()=>{const r=assess(input);assert.equal(r.grade,'A');assert.equal(r.watch,true);assert.equal(r.relative,2)});
+test('stale data and missing minutes do not get grades',()=>{assert.equal(assess({...input,book:{...input.book,time:now-130000}}),null);assert.equal(assess({...input,bars:bars.filter((_,i)=>i!==3)}),null)});
+test('large spread and low room cannot be strong candidates',()=>{const r=assess({...input,book:{...input.book,askPrice:'101',bidPrice:'100'}});assert.ok(r.score<=64);assert.equal(r.watch,false)});
+test('fixed thresholds, not percentile grades',()=>{assert.deepEqual([80,79,65,64,50,49].map(grade),['A','B','B','C','C','D'])});
