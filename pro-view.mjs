@@ -49,7 +49,7 @@ export function mountPro({getSelection,getMarket,getCatalog,onListRefresh,select
   if(!panels.some(p=>p.dataset.proPanel===name))return;
   activeTab=name;
   for(const p of panels)p.hidden=p.dataset.proPanel!==name&&!(name==='home'&&p.dataset.proPanel==='catalog');
-  for(const t of tabs)t.setAttribute('aria-current',t.dataset.proTab===name?'page':'false');
+  for(const t of tabs)t.setAttribute('aria-current',t.dataset.proTab===name&&(!t.dataset.marketTab||t.dataset.marketTab===getMarket())?'page':'false');
   if(name==='analysis')void runAnalysis();
   if(name==='scan')drawScanner();
   if(name==='favorites')drawFavorites();
@@ -59,6 +59,7 @@ export function mountPro({getSelection,getMarket,getCatalog,onListRefresh,select
  for(const t of tabs)t.addEventListener('click',()=>{
   if(t.dataset.marketTab)selectMarket(t.dataset.marketTab);
   chooseTab(t.dataset.proTab);
+  const disclosure=by('more-nav');if(disclosure?.contains(t))disclosure.open=false;
  });
  by('pro-mode').addEventListener('change',e=>{activeMode=e.target.value;generation++;analysisBusy=false;void runAnalysis()});
  by('pro-run').addEventListener('click',()=>void runAnalysis());

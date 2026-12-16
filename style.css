@@ -22,3 +22,33 @@ select{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 [data-theme=light] input{background:#fff;color:var(--ink)}
 [data-theme=light] a{color:#1a5389}
 @media(max-width:470px){.pro-nav{gap:5px}.pro-nav button{font-size:.8rem}.pro-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.pro-metrics button{white-space:normal}}
+
+/* Mobile-first reading order: status, short list, then detail. */
+.pro-nav{display:block;margin:0 0 15px}
+.primary-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.primary-nav button{min-height:42px;font-weight:750;white-space:normal}
+.more-nav{margin-top:7px;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.more-nav summary,.first-look summary{cursor:pointer;color:var(--sub);font-size:.87rem;padding:3px 0}
+.more-buttons{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px}
+.more-buttons button{flex:0 0 auto}
+.first-look{border-color:#3b5d71}
+.rank-head{display:flex;justify-content:space-between;align-items:center;gap:9px}
+.rank-head h2{margin:0 0 9px;font-size:clamp(19px,5vw,26px);letter-spacing:-.035em}
+.rank-head .eyebrow{margin-bottom:3px}
+.rank-head button{flex:none;min-height:40px}
+.rank-market{margin:3px 0 8px}
+.rank-market button{min-width:5.3rem}
+.rank-summary{font-size:1.35rem;font-weight:800;margin:10px 0 2px;letter-spacing:-.035em}
+.rank-summary[data-state=watch]{color:var(--mint)}
+#rank-status{margin:0 0 10px}
+.first-look .rank-row{gap:8px;flex-wrap:nowrap}
+.rank-main{flex:1;min-width:0}
+.rank-topline{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.rank-topline strong{font-size:1rem;overflow-wrap:anywhere}
+.rank-badge,.rank-state{font-size:.74rem;font-weight:700;border:1px solid var(--line);border-radius:6px;padding:1px 5px;white-space:nowrap}
+.rank-badge[data-grade=A],.rank-badge[data-grade=S],.rank-state[data-watch=true]{color:var(--mint)}
+.rank-state{color:var(--sub)}
+.first-look .rank-row p{overflow-wrap:anywhere;font-size:.75rem;margin-top:3px}
+.first-look .rank-row button{flex:none;min-height:38px}
+#rank-more{margin:0 0 10px;width:100%;min-height:40px}
+@media(max-width:440px){.hero{padding:11px 0;margin-bottom:10px}.hero h1{font-size:25px}.head{padding:11px 0}.first-look{padding:13px}.rank-head .eyebrow{font-size:.64rem}.primary-nav button{padding:5px}.rank-state,.rank-badge{font-size:.71rem}}

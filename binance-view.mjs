@@ -10,6 +10,7 @@ let pro=null,wanted=null;
 let period=1, request=null, timer=null;
 let market='usds', selected={symbol:'BTCUSDT',base:'BTC',quote:'USDT',contract:'PERPETUAL'}, page=0;
 const ranked=new Map();let rankRequest=null;
+let rankExpanded=false;
 const catalogTimes=new Map();
 const catalogs=new Map(), inflight=new Map(), remembered=new Map([['usds',selected]]), pageSize=30;
 const marketButtons=[...document.querySelectorAll('[data-market]')];
@@ -62,7 +63,7 @@ for(const b of marketButtons)b.addEventListener('click',()=>{
  const m=b.dataset.market;if(m===market)return;
  request?.controller.abort();request=null;$('refresh').disabled=false;
  rankRequest?.controller.abort();rankRequest=null;
- market=m;selected=remembered.get(m)??null;page=0;renderRank();if(catalogs.has(m)&&!ranked.has(m))void refreshRank();
+ market=m;selected=remembered.get(m)??null;page=0;rankExpanded=false;renderRank();if(catalogs.has(m)&&!ranked.has(m))void refreshRank();
  showMarkets();chartLoading();void lookup(m);
 });
 $('market-search').addEventListener('input',()=>{page=0;showMarkets()});
@@ -116,27 +117,41 @@ async function refresh(){
   clearTimeout(timeout);if(request===state){request=null;$('refresh').disabled=false;}
  }
 }
+const rankLimit=4;
 function renderRank(){
  const view=ranked.get(market), supported=Object.hasOwn(feeds,market), pending=rankRequest?.market===market;
  const expired=view&&Date.now()-view.checkedAt>120000;
  $('rank-refresh').disabled=!supported||pending||!catalogs.has(market);
- const status=$('rank-status'), list=$('rank-list');list.replaceChildren();
- if(!supported){status.textContent='COIN-M은 등급 비교 대상이 아니에요. 아래 목록과 차트는 볼 수 있어요.';return}
- if(pending){status.textContent='최근 마감 1분봉과 호가로 등급 계산 중';return}
- if(!view){status.textContent=catalogs.has(market)?'등급 다시 계산을 눌러주세요.':'시장 목록 확인 중';return}
- if(view.error){status.textContent='바이낸스 데이터 조회 실패 · 등급 보류';return}
- status.textContent=(expired?'지난 등급 · 현재 관찰 신호 아님 · ':'')+date.format(view.checkedAt)+' KST · 평가 '+view.results.length+' / '+view.candidates+'개'+(view.results.length<view.candidates?' · 데이터 부족 종목 제외':'')+(view.results.length&&!view.results.some(r=>r.watch)?' · 지금은 관찰 조건 충족 없음':'');
- if(!view.results.length){status.textContent+=' · 평가 가능한 종목 없음';return}
- view.results.forEach((r,i)=>{
+ const status=$('rank-status'), main=$('rank-summary'), list=$('rank-list'), more=$('rank-more');
+ list.replaceChildren();more.hidden=true;main.dataset.state='neutral';status.textContent='';
+ const note=(headline,detail='',state='neutral')=>{if(main.textContent!==headline)main.textContent=headline;main.dataset.state=state;status.textContent=detail;};
+ if(!supported){note('이 시장은 등급을 매기지 않아요','COIN-M은 종목 목록과 차트에서 확인할 수 있어요.');return}
+ if(pending){note('등급 계산 중','최근 마감 1분봉과 매수·매도 호가를 확인하고 있어요.');return}
+ if(!view){note(catalogs.has(market)?'등급 계산 대기':'바이낸스 목록 확인 중',catalogs.has(market)?'다시 계산을 눌러 최신 등급을 볼 수 있어요.':'');return}
+ if(view.error){note('시세 연결 실패','지금은 등급을 매길 수 없어요. 잠시 뒤 다시 계산해 주세요.');return}
+ const watched=view.results.filter(r=>r.watch).length;
+ note(expired?'지난 등급이에요':!view.results.length?'등급 보류':watched?'관찰 후보 '+watched+'개':'지금은 관망',
+  date.format(view.checkedAt)+' KST · '+view.results.length+'/'+view.candidates+'개 평가'+(view.results.length<view.candidates?' · 데이터 부족 제외':''),
+  !expired&&watched?'watch':'neutral');
+ if(!view.results.length)return;
+ const slice=rankExpanded?view.results:view.results.slice(0,rankLimit);
+ more.hidden=view.results.length<=rankLimit;more.setAttribute('aria-expanded',String(rankExpanded));
+ more.textContent=rankExpanded?'상위 '+rankLimit+'개만 보기':'전체 '+view.results.length+'개 보기';
+ slice.forEach((r,i)=>{
   const item=document.createElement('div');item.className='rank-row';
-  const desc=document.createElement('div'),title=document.createElement('strong'),badge=document.createElement('b'),line=document.createElement('p');
-  title.textContent=(i+1)+'위 '+r.symbol+' · ';badge.textContent=r.grade+'등급 '+r.score+'점';title.append(badge);
-  line.textContent='5분 '+(r.move>0?'+':'')+r.move.toFixed(2)+'% · 거래대금 '+r.relative.toFixed(2)+'배 · 호가 차이 '+r.spread.toFixed(3)+'% · '+(expired?'지난 값':r.watch?'상승 관찰 후보':'대기');
-  desc.append(title,line);const btn=document.createElement('button');btn.type='button';btn.textContent='차트 보기';btn.setAttribute('aria-label',r.symbol+' 차트 보기');
-  btn.addEventListener('click',()=>{const row=catalogs.get(market)?.find(x=>x.symbol===r.symbol);if(row){selected=row;remembered.set(market,row);showMarkets();chartLoading();$('chart-title').scrollIntoView({block:'nearest'});}});
+  const desc=document.createElement('div');desc.className='rank-main';
+  const title=document.createElement('strong'),badge=document.createElement('span'),state=document.createElement('span'),line=document.createElement('p'),top=document.createElement('div');
+  top.className='rank-topline';title.textContent=(i+1)+'. '+r.symbol;
+  badge.className='rank-badge';badge.dataset.grade=r.grade;badge.textContent=r.grade+'등급 · '+r.score+'점';
+  state.className='rank-state';state.textContent=expired?'지난 값':r.watch?'상승 관찰':'대기';state.dataset.watch=String(!expired&&r.watch);
+  top.append(title,badge,state);
+  line.textContent='5분 '+(r.move>0?'+':'')+r.move.toFixed(2)+'% · 거래대금 '+r.relative.toFixed(2)+'배 · 호가차 '+r.spread.toFixed(3)+'%';
+  desc.append(top,line);const btn=document.createElement('button');btn.type='button';btn.textContent='차트';btn.setAttribute('aria-label',r.symbol+' 차트 보기');
+  btn.addEventListener('click',()=>{const row=catalogs.get(market)?.find(x=>x.symbol===r.symbol);if(row){selected=row;remembered.set(market,row);showMarkets();chartLoading();pro?.chooseTab('catalog');$('chart-title').scrollIntoView({block:'nearest'});}});
   item.append(desc,btn);list.append(item);
  });
 }
+$('rank-more').addEventListener('click',()=>{rankExpanded=!rankExpanded;renderRank()});
 async function refreshRank(){
  const m=market, catalog=catalogs.get(m);
  if(!Object.hasOwn(feeds,m)||!catalog||rankRequest?.market===m)return;
@@ -162,7 +177,7 @@ for(const b of buttons)b.addEventListener('click',()=>{
 $('refresh').addEventListener('click',()=>{void lookup(market);void refresh()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();schedule()});
 showMarkets();chartLoading();void lookup(market);schedule();
-import('./pro-view.mjs?v=pro1').then(({mountPro})=>{
+import('./pro-view.mjs?v=easy1').then(({mountPro})=>{
  pro=mountPro({
   getMarket:()=>market,getSelection:()=>selected,getCatalog:m=>catalogs.get(m),
   onListRefresh:()=>{if(!document.activeElement?.closest?.('#market-list'))showMarkets();},
