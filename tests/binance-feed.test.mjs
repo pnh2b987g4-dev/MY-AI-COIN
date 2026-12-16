@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {endpoint,closedCandles,freshness,recentChange,chartSegments} from '../binance-feed.mjs';
+const t=1800000000000,m=60000;
+const item=(t,period=1,c=100)=>[t,'100','120','90',String(c),'2',t+period*m-1,'205'];
+test('uses the public futures endpoint for both supported intervals',()=>{assert.match(endpoint(1),/fapi\.binance\.com.*BTCUSDT.*interval=1m/);assert.match(endpoint(5),/interval=5m/);assert.throws(()=>endpoint(3));});
+test('filters unfinished candles, rejects wrong width and sorts and deduplicates',()=>{const rows=closedCandles([item(t+m,1,110),item(t),item(t+m,1,105),item(t+2*m),item(t+3*m,5),null],1,t+2*m);assert.deepEqual(rows.map(x=>[x.c,x.amount]),[[100,205],[105,205]]);});
+test('official 5-minute bar only appears after close',()=>{assert.equal(closedCandles([item(t,5)],5,t+5*m-1).length,0);assert.equal(closedCandles([item(t,5)],5,t+5*m).length,1);});
+test('missing or old data are marked, and gaps are not joined or compared',()=>{const rows=closedCandles([item(t),item(t+2*m)],1,t+3*m);assert.equal(recentChange(rows,1),null);assert.equal(chartSegments(rows,1).length,2);assert.equal(freshness(rows,1,t+3*m),'fresh');assert.equal(freshness(rows,1,t+6*m),'stale');assert.equal(freshness([],1,t),'missing');});
+test('rejects service errors and malformed prices',()=>{assert.throws(()=>closedCandles({code:-1},1,t+m));assert.equal(closedCandles([item(t,1,0)],1,t+m).length,0);});

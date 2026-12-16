@@ -1,17 +1,17 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101623"><title>MY AI COIN · 단타 분석</title><link rel="stylesheet" href="./style.css"></head>
-<body><header class="shell head"><a href="./" class="brand" aria-label="MY AI COIN"><span>↗</span> MY AI COIN</a><span id="connection" class="pill" role="status">연결 준비</span></header>
-<main class="shell"><div class="hero"><div><p class="eyebrow">UPBIT · KRW MARKET</p><h1>지금, 들어갈 자리인가?</h1><p>매수 범위, 손절·익절 가격, 그리고 각 가격을 잡은 이유를 확인하세요.</p></div><span class="pill demo">모의 신호 · 주문 없음</span></div>
-<nav id="markets" aria-label="종목 선택" class="markets"></nav>
-<div class="grid"><section class="panel decision" aria-labelledby="coinName"><div class="row"><h2 id="coinName"></h2><span id="sourceTime"></span></div><div id="flag" class="flag" aria-live="polite"></div><p id="reason"></p><p id="analysisRefresh" class="small">1분마다 자동 분석</p><p id="modelBasis" class="small"></p><div class="levels" id="levels"></div><p id="validUntil" class="small"></p><div class="analysis" id="analysis"></div></section>
-<section class="panel quotes"><h2>지금 시세</h2><div id="quotes"></div><p class="small">살 때는 매도호가, 팔 때는 매수호가. 예상 체결가와 실제 체결가는 다를 수 있어요.</p><a id="openUpbit" target="_blank" rel="noopener noreferrer">업비트에서 확인 ↗</a></section></div>
-<section class="panel chart"><div class="row"><h2>가격 흐름</h2><div id="periods" class="seg" aria-label="차트 간격"></div></div><div id="plot"></div><p id="chartNote" class="small"></p></section>
-<div class="grid lower"><section class="panel"><h2>보유 중이라면</h2><p class="small">직접 입력한 값만 이 브라우저에 저장해요. 주문이나 자산 조회는 하지 않아요.</p><form id="position" class="form">
-<label>실제 매수가 (원)<input required name="entry" type="number" min="0.00000001" step="any"></label>
-<label>수량<input required name="qty" type="number" min="0.00000001" step="any"></label>
-<label>손절 기준 (원)<input required name="stop" type="number" min="0.00000001" step="any"></label>
-<label>익절 기준 (원)<input required name="target" type="number" min="0.00000001" step="any"></label>
-<div class="actions"><button type="button" id="fill">신호 가격 불러오기</button><button class="primary" type="submit">보유 기준 저장</button></div>
-<p id="positionNote" class="small" role="status"></p></form><button id="clear" type="button" hidden>보유 기록 지우기</button></section>
-<section class="panel"><h2>비용과 모의 검증</h2><form id="cost" class="form"><label>편도 수수료 (%)<input name="fee" type="number" value="0.05" min="0" max="5" step="0.01"></label><label>편도 예상 슬리피지 (%)<input name="slip" type="number" value="0.05" min="0" max="5" step="0.01"></label><button type="submit">가정 저장</button></form><p class="small">기본값은 검증을 위한 가정이야. 내 실제 수수료가 아니야.</p><div id="replay" class="result"></div></section></div>
-<details class="panel"><summary>AI와 차트가 가격을 계산하는 방식</summary><p>마감된 3분봉이 EMA12 위이고, 1분봉 종가가 직전 12봉 고점보다 최소 한 호가 높아야 해. 이 조건은 2분간 유효해. 상한은 돌파가 + 0.35 ATR(최소 한 호가), 손절은 돌파가 − 1.1 ATR(최소 두 호가), 목표는 상한에서 손절거리의 2.4배 위야. ATR은 최근 14개 1분봉의 실제 변동폭 평균. 상한과 손절은 아래 호가, 목표는 위 호가로 맞춰요.</p><p>호가 차이가 0.30%를 넘거나 비용 차감 후 손익비가 1.5 미만이면 대기. 보유 중에는 손절 → 익절 → 입력 후 15분 경과 순으로 표시해요.</p><p>AI는 최근 1분봉에서 추세·변동성·고점 위치가 비슷한 과거 구간을 찾아요. 조건에 맞는 시간 구간이 여섯 개 미만이거나 상승 여유가 없으면 AI 목표 대신 참고용 차트 가격만 표시해요. 진입 조건은 최신 호가와 비용으로 다시 확인해요. 이 모델은 단기 비교 도구이지, 승률이나 수익 보장이 아니에요. 위 모의 검증은 기존 차트 규칙만 검증해요.</p></details>
-<footer>업비트 공개 시세 · 페이지가 열려 있을 때만 갱신 · 검증되지 않은 모의 신호</footer></main><script type="module" src="./app.mjs?v=minute1"></script></body></html>
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101623"><title>MY AI COIN · 바이낸스 선물 시세</title><link rel="stylesheet" href="./style.css"></head>
+<body><header class="shell head"><a href="./" class="brand"><span>↗</span> MY AI COIN</a><span class="pill demo">읽기 전용</span></header>
+<main class="shell">
+<div class="hero"><div><p class="eyebrow">BINANCE FUTURES · USDT</p><h1>비트코인 선물 시세</h1><p>BTCUSDT 무기한 선물 · 바이낸스 공개 데이터</p></div></div>
+<section class="panel chart" aria-labelledby="chart-title"><div class="row"><h2 id="chart-title">가격 흐름</h2><div class="seg" aria-label="차트 간격"><button type="button" data-period="1" aria-pressed="true">1분</button><button type="button" data-period="5" aria-pressed="false">5분</button></div></div>
+<p id="feed-status" role="status">바이낸스 공개 시세 확인 중</p>
+<div class="levels">
+<div class="datum"><small>최근 마감가</small><b id="close">—</b></div>
+<div class="datum"><small>직전 봉 대비</small><b id="change">—</b></div>
+<div class="datum"><small>해당 봉 거래대금</small><b id="volume">—</b></div>
+</div>
+<div id="plot"></div><p id="chartNote" class="small">마감된 봉만 표시합니다.</p>
+<div class="actions"><a href="https://www.binance.com/en/futures/BTCUSDT" target="_blank" rel="noopener noreferrer">바이낸스 원본 차트 ↗</a><button id="refresh" type="button">지금 갱신</button></div>
+</section>
+<footer>페이지를 보는 동안 1분마다 갱신 · 진행 중인 봉 제외 · 계좌 연결 및 주문 없음</footer>
+</main><script type="module" src="./binance-view.mjs?v=1"></script></body></html>
