@@ -1,4 +1,5 @@
-import {feeds,screen} from './binance-grade.mjs?v=1';
+import {RATE_URL,readKrwRate,krwFromUSDT,inBand,BAND_NAMES} from './price-bands.mjs?v=1';
+import {feeds,screen} from './binance-grade.mjs?v=krw1';
 import {closedCandles,freshness,recentChange,chartSegments} from './binance-feed.mjs?v=1';
 import {labels,listURL,readMarkets,filterMarkets,candleURL,original} from './binance-markets.mjs?v=3';
 const $=id=>document.getElementById(id);
@@ -10,7 +11,20 @@ let pro=null,wanted=null;
 let period=1, request=null, timer=null;
 let market='usds', selected={symbol:'BTCUSDT',base:'BTC',quote:'USDT',contract:'PERPETUAL'}, page=0;
 const ranked=new Map();let rankRequest=null;
-let rankExpanded=false;
+let rankExpanded=false,band='all',cachedRate=null;
+const bands=[...document.querySelectorAll('[data-band]')];
+const bandKey=(m=market,b=band)=>m+':'+b;
+const won=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2});
+async function getRate(){
+ if(cachedRate&&Date.now()-cachedRate.receivedAt<60000)return cachedRate;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5500);
+ try{
+  const r=await fetch(RATE_URL,{signal:controller.signal,credentials:'omit',cache:'no-store'});
+  if(!r.ok)return null;
+  const value=readKrwRate(await r.json());
+  if(value)cachedRate=value;return value;
+ }catch{return null}finally{clearTimeout(timeout)}
+}
 const catalogTimes=new Map();
 const catalogs=new Map(), inflight=new Map(), remembered=new Map([['usds',selected]]), pageSize=30;
 const marketButtons=[...document.querySelectorAll('[data-market]')];
@@ -55,7 +69,7 @@ async function lookup(m){
    selected=items.find(x=>x.symbol===(m==='coin'?'BTCUSD_PERP':'BTCUSDT'))??items[0]??null;
    if(selected)remembered.set(m,selected);changed=true;
   }
- }catch{}finally{clearTimeout(timeout);inflight.delete(m);if(m===market){showMarkets();if(changed)chartLoading();if(catalogs.has(m)&&!ranked.has(m))void refreshRank();}}
+ }catch{}finally{clearTimeout(timeout);inflight.delete(m);if(m===market){showMarkets();if(changed)chartLoading();if(catalogs.has(m)&&!ranked.has(bandKey(m)))void refreshRank();}}
 }
 function openRow(row){selected=row;remembered.set(market,row);showMarkets();chartLoading();if(pro)pro.openDetail();else document.querySelector('[data-pro-panel=detail]').hidden=false;}
 function chartLoading(){
@@ -67,7 +81,7 @@ for(const b of marketButtons)b.addEventListener('click',()=>{
  const m=b.dataset.market;if(m===market)return;
  request?.controller.abort();request=null;$('refresh').disabled=false;
  rankRequest?.controller.abort();rankRequest=null;
- market=m;selected=remembered.get(m)??null;page=0;rankExpanded=false;renderRank();if(catalogs.has(m)&&!ranked.has(m))void refreshRank();
+ market=m;selected=remembered.get(m)??null;page=0;rankExpanded=false;renderRank();if(catalogs.has(m)&&!ranked.has(bandKey(m)))void refreshRank();
  showMarkets();chartLoading();void lookup(m);
 });
 $('market-search').addEventListener('input',()=>{page=0;showMarkets()});
@@ -123,7 +137,9 @@ async function refresh(){
 }
 const rankLimit=4;
 function renderRank(){
- const view=ranked.get(market), supported=Object.hasOwn(feeds,market), pending=rankRequest?.market===market;
+ const view=ranked.get(bandKey()), supported=Object.hasOwn(feeds,market), pending=rankRequest?.key===bandKey();
+ for(const button of bands){button.setAttribute('aria-pressed',String(button.dataset.band===band));button.disabled=!supported;}
+ $('rank-fx').textContent=view?.rate?'참고 환산 · 1 USDT ≈ '+won.format(view.rate.krw)+'원 · Coinbase 조회 '+date.format(view.rate.receivedAt)+' KST':'원화는 참고 환산가예요. 실제 원화 거래 가격과 다를 수 있어요.';
  const expired=view&&Date.now()-view.checkedAt>120000;
  $('rank-refresh').disabled=!supported||pending||!catalogs.has(market);
  const status=$('rank-status'), main=$('rank-summary'), list=$('rank-list'), more=$('rank-more');
@@ -132,10 +148,12 @@ function renderRank(){
  if(!supported){note('이 시장은 등급을 매기지 않아요','COIN-M은 종목 목록과 차트에서 확인할 수 있어요.');return}
  if(pending){note('등급 계산 중','최근 마감 1분봉과 매수·매도 호가를 확인하고 있어요.');return}
  if(!view){note(catalogs.has(market)?'등급 계산 대기':'바이낸스 목록 확인 중',catalogs.has(market)?'다시 계산을 눌러 최신 등급을 볼 수 있어요.':'');return}
+ if(view.fxError){note('원화 환산 정보 없음','가격대로 분류할 수 없어요. 전체 등급은 그대로 볼 수 있어요.');return}
  if(view.error){note('시세 연결 실패','지금은 등급을 매길 수 없어요. 잠시 뒤 다시 계산해 주세요.');return}
+ if(!view.candidates&&band!=='all'){note('이 가격대 후보 없음',BAND_NAMES[band]+' · 거래대금과 시세 조건을 확인한 결과예요.');return}
  const watched=view.results.filter(r=>r.watch).length;
  note(expired?'지난 등급이에요':!view.results.length?'등급 보류':watched?'관찰 후보 '+watched+'개':'지금은 관망',
-  date.format(view.checkedAt)+' KST · '+view.results.length+'/'+view.candidates+'개 평가'+(view.results.length<view.candidates?' · 데이터 부족 제외':''),
+  BAND_NAMES[band]+' · '+date.format(view.checkedAt)+' KST · '+view.results.length+'/'+view.candidates+'개 평가'+(view.results.length<view.candidates?' · 데이터 부족 제외':''),
   !expired&&watched?'watch':'neutral');
  if(!view.results.length)return;
  const slice=rankExpanded?view.results:view.results.slice(0,rankLimit);
@@ -149,29 +167,38 @@ function renderRank(){
   badge.className='rank-badge';badge.dataset.grade=r.grade;badge.textContent=r.grade+'등급 · '+r.score+'점';
   state.className='rank-state';state.textContent=expired?'지난 값':r.watch?'상승 관찰':'대기';state.dataset.watch=String(!expired&&r.watch);
   top.append(title,badge,state);
-  line.className='rank-subline';line.textContent='5분 '+(r.move>0?'+':'')+r.move.toFixed(2)+'% · 거래대금 '+r.relative.toFixed(2)+'배 · 호가차 '+r.spread.toFixed(3)+'%';
+  line.className='rank-subline';const kw=krwFromUSDT(r.snapshotPrice,view.rate);line.textContent=(kw===null?'':'약 '+won.format(kw)+'원 · ')+'5분 '+(r.move>0?'+':'')+r.move.toFixed(2)+'% · 거래대금 '+r.relative.toFixed(2)+'배 · 호가차 '+r.spread.toFixed(3)+'%';
   desc.append(top,line);const arrow=document.createElement('span');arrow.className='list-chevron';arrow.setAttribute('aria-hidden','true');arrow.textContent='›';
   item.addEventListener('click',()=>{const row=catalogs.get(market)?.find(x=>x.symbol===r.symbol);if(row)openRow(row);});
   item.append(desc,arrow);list.append(item);
  });
 }
 $('rank-more').addEventListener('click',()=>{rankExpanded=!rankExpanded;renderRank()});
+for(const button of bands) button.addEventListener('click',()=>{
+ const b=button.dataset.band;if(b===band||!Object.hasOwn(BAND_NAMES,b))return;
+ rankRequest?.controller.abort();rankRequest=null;band=b;rankExpanded=false;
+ const existing=ranked.get(bandKey());renderRank();
+ if(!existing||existing.error||existing.fxError||Date.now()-existing.checkedAt>=120000)void refreshRank();
+});
 async function refreshRank(){
- const m=market, catalog=catalogs.get(m);
- if(!Object.hasOwn(feeds,m)||!catalog||rankRequest?.market===m)return;
- const state={market:m,controller:new AbortController()};rankRequest=state;renderRank();
- const timeout=setTimeout(()=>state.controller.abort(),22000);
+ const m=market,b=band,key=bandKey(m,b),catalog=catalogs.get(m);
+ if(!Object.hasOwn(feeds,m)||!catalog||rankRequest?.key===key)return;
+ const state={key,controller:new AbortController()};rankRequest=state;renderRank();
+ const timeout=setTimeout(()=>state.controller.abort(),26000);
  try{
-  const data=await screen({market:m,catalog,parseCandles:closedCandles,getJSON:async url=>{
-   const res=await fetch(url,{credentials:'omit',cache:'no-store',signal:state.controller.signal});if(!res.ok)throw Error('Public data unavailable');return res.json();
-  }});
-  if(rankRequest===state)ranked.set(m,data);
- }catch{if(rankRequest===state)ranked.set(m,{error:true});}
+  const lookupRate=getRate();
+  const rate=b==='all'?null:await lookupRate;
+  if(rankRequest!==state)return;
+  if(b!=='all'&&!rate){ranked.set(key,{fxError:true});return}
+  const data=await screen({market:m,catalog,parseCandles:closedCandles,
+    include:t=>b==='all'||inBand(b,krwFromUSDT(t.lastPrice,rate)),
+    getJSON:async url=>{const res=await fetch(url,{credentials:'omit',cache:'no-store',signal:state.controller.signal});if(!res.ok)throw Error('Public data unavailable');return res.json();}
+  });
+  const finalRate=b==='all'?await lookupRate:rate;
+  if(rankRequest===state)ranked.set(key,{...data,rate:finalRate});
+ }catch{if(rankRequest===state)ranked.set(key,{error:true});}
  finally{clearTimeout(timeout);if(rankRequest===state){rankRequest=null;renderRank();}}
 }
-$('rank-refresh').addEventListener('click',()=>void refreshRank());
-// Re-render expired results without repeatedly fetching all markets.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderRank()});
 function schedule(){clearTimeout(timer);if(document.hidden)return;timer=setTimeout(()=>{void refresh();void lookup(market);renderRank();schedule()},60000-Date.now()%60000+1700)}
 for(const b of buttons)b.addEventListener('click',()=>{
  const p=Number(b.dataset.period);if(p===period)return;

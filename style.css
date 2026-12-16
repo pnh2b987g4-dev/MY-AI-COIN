@@ -69,3 +69,7 @@ select{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .list-symbol{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:750}
 .market-list .market-tick{text-align:right;min-width:0;flex:0 1 auto}
 #rank-more{background:transparent;border:0;color:var(--blue)}
+.rank-price-bands{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:9px 0 2px}
+.rank-price-bands button{min-height:38px;padding:5px 7px;font-size:.83rem;border-radius:18px}
+.rank-price-bands button[aria-pressed=true]{color:var(--mint);border-color:var(--mint);font-weight:750}
+#rank-fx{margin:2px 0 8px;font-size:.72rem}

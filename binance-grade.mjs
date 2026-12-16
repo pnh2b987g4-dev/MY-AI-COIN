@@ -8,10 +8,10 @@ export const feeds={
 const pct=(a,b)=>(a/b-1)*100;
 const mean=(a,key)=>a.reduce((sum,x)=>sum+x[key],0)/a.length;
 const clamp=(x,max)=>Math.min(max,Math.max(0,x));
-export function selectCandidates(catalog,tickers,market,n=DEPTH){
+export function selectCandidates(catalog,tickers,market,n=DEPTH,include=()=>true){
  if(!Array.isArray(tickers))throw Error('Invalid tickers');
  const eligible=new Set(catalog.filter(r=>r.quote==='USDT'&&(market==='spot'||(r.contract==='PERPETUAL'&&(!r.underlying||r.underlying==='COIN')))).map(r=>r.symbol));
- return tickers.filter(r=>eligible.has(r.symbol)&&Number.isFinite(Number(r.quoteVolume))&&Number(r.quoteVolume)>0)
+ return tickers.filter(r=>eligible.has(r.symbol)&&include(r)&&Number.isFinite(Number(r.quoteVolume))&&Number(r.quoteVolume)>0)
   .sort((a,b)=>Number(b.quoteVolume)-Number(a.quoteVolume)||a.symbol.localeCompare(b.symbol)).slice(0,n);
 }
 export function grade(n){return n>=80?'A':n>=65?'B':n>=50?'C':'D'}
@@ -40,19 +40,19 @@ export function assess({ticker,book,bars,now=Date.now(),market='usds'}){
  const watch=score>=80&&last.c>pivot&&relative>=1.25&&range>=cost*1.5&&spread<=.10&&pct(ask,last.c)<=range*.3;
  return {symbol:ticker.symbol,score,grade:grade(score),move,relative,range,cost,spread,close:last.c,pivot,volume24,at:last.closeTime,watch};
 }
-export async function screen({market,catalog,getJSON,parseCandles,now=Date.now,maxItems=DEPTH}){
+export async function screen({market,catalog,getJSON,parseCandles,now=Date.now,maxItems=DEPTH,include=()=>true}){
  const f=feeds[market];if(!f)throw Error('Unsupported market');
  const [stats,books]=await Promise.all([getJSON(f.ticker),getJSON(f.book)]);
  if(!Array.isArray(books))throw Error('Invalid book');
  const received=now(),map=new Map(books.map(b=>[b.symbol,{...b,received}]));
- const candidates=selectCandidates(catalog,stats,market,maxItems);
+ const candidates=selectCandidates(catalog,stats,market,maxItems,include);
  const results=[];
  for(let i=0;i<candidates.length;i+=4){
   const group=candidates.slice(i,i+4);
   results.push(...(await Promise.all(group.map(async ticker=>{
    try{
     const payload=await getJSON(f.candles+'?'+new URLSearchParams({symbol:ticker.symbol,interval:'1m',limit:'31'}));
-    const t=now();return assess({ticker,book:map.get(ticker.symbol),bars:parseCandles(payload,1,t),now:t,market});
+    const t=now();const result=assess({ticker,book:map.get(ticker.symbol),bars:parseCandles(payload,1,t),now:t,market});return result?{...result,snapshotPrice:Number(ticker.lastPrice)}:null;
    }catch(e){if(e?.name==='AbortError')throw e;return null;}
   }))).filter(Boolean));
  }
